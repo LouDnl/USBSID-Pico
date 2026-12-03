@@ -26,55 +26,239 @@ Yes you read that right, USBSID-Player is embedded on USBSID-Pico and allows you
 Starting with firmware version v0.6.0-BETA firmwares have an embedded emulator that can play PSID and RSID tunes and PSID64 PRG/P00 files. +
 From v0.8.1 and later these files are for example `usbsidpico-v1.0_em.uf2`, `usbsidpico2-v1.3-rgb_em.uf2` or `usbsidpico2-v1.5_em.uf2` +
 This USBSID-Player is in active development and some tunes might not work or play at all, let me know if you come across any! +
-**NOTE!** Highly demanding cycle-exact SID tunes (e.g. some digi/sample tunes) may not play at full speed on Pico1 or Pico1_w boards (RP2040). Use a Pico2 or Pico2_w (rp2350) board for these tunes. +
-**WARNING!** Whenever the USBSID-Player is compiled into the firmware the Pico MCU is overclocked to 250MHz. Passive cooling _might/could_ be needed. +
-Cynthcart and SID SYNTH also run through the embedded USBSID-Player ~ see the `USBSID-Pico-Embedded-C64-Midi-Applications-manual` file for more information. +
+**NOTE!** Highly demanding cycle-exact SID tunes (e.g. some digi/sample tunes) may not play at full speed on Pico1 or Pico1_w boards (RP2040). Use Pico2 or Pico2_w (RP2350) board for these tunes. +
+**WARNING!** Whenever USBSID-Player is compiled into firmware, Pico MCU is overclocked to 250MHz. Passive cooling _might/could_ be needed. +
+Cynthcart and SID SYNTH also run through embedded USBSID-Player ~ see `USBSID-Pico-Embedded-C64-Midi-Applications-manual` file for more information. +
 
 
 == Usage
 To play SID tunes and run PRG/P00 PSID64 files _on_ USBSID-Pico you will need the `send_sid` tool that is available in the `tools.zip` starting with firmware release v0.6.0-BETA and up, the help menu is self explanatory. +
 Firmware release v0.7.0 and up supports the send sid mode on the USBSID-Pico config website and on Deepsid! +
-Multi-subtune PSID/RSID files are supported, you can switch to the following or previous subtune while a tune is playing.
+Command line player `usplayer` is alternative to `send_sid`: `usplayer -o onboard tune.sid`, see <<onboard>>. +
+Multi-subtune PSID/RSID files are supported, you can switch to following or previous subtune while tune is playing.
 
 
-=== Playing over the network with usplayer
-`usplayer --output=nsd --net-host <ip> tune.sid` plays a tune on a Network SID Device (NSD) server, port `6581` unless `--net-port` says otherwise. The server can be a USBSID-Pico `_w` board with `_net` firmware or a software server such as JSidplay2 or sid-device. The player sends the same requests to both: batches of writes that grow with the round trip of the link (half a frame on a fast link, up to 45000 cycles over WiFi), idle time on the following write or as `TRY_DELAY` once it fills a batch, and the chip count, panning, model and clock of the tune at the start of a tune. +
-When the server cannot be reached the player falls back to software audio. +
-Firmware v0.9.1 and newer takes one cycle off the delay of every write it plays, the cycle the bus access itself costs. The player sends the delay between two events as the protocol describes it and `--output=nsd` defaults to `--overhead 0`. Use `--overhead 1` against older firmware. The `--overhead` option is meant for USBSID-Pico hardware, software servers need `0`. +
-A reset from the player (`TRY_RESET`) also clears the registers of every SID, as the USB reset does. A tune that does not write every register then starts from the same state on every play.
+=== Outputs of usplayer CLI
+`usplayer [options] <file>` plays SID, PRG or P00 file. `-o M`, `--output M` or `--output=M` picks where it plays.
 
-=== Keyboard controls of the usplayer CLI
-While a tune plays, the `usplayer` command line player reads single key presses without Enter. Keys are lowercase, up and down arrows are ignored. +
-On Linux and macOS the keys are active when stdin is a terminal. With stdin on a pipe or script the keys are off, the player prints `press ctrl-c to stop` and ctrl-c stops it. On Windows the keys are on and read from the console. +
-At start with keys on the player prints the list of keys. The arrow keys work the same as `n` and `p`. A bare Esc quits.
+[cols="1,4",options="header"]
+|===
+| Output | Plays on
+
+| `usbsid` | USBSID-Pico over USB (default)
+| `asid` | MIDI port supporting ASID, only in builds with RtMidi. Tunes with up to 4 SIDs. `-lm` or `--list-midi` lists MIDI output ports, `-a N` or `--asid N` picks one (default `0`)
+| `nsd` | Network SID Device server over TCP, see <<nsd>>
+| `audio` | software SID (reSIDfp) on default audio device
+| `wav` | WAV file rendered by software SID. `-w FILE` or `--wav FILE` implies this output, without it file is `usbsid.wav`
+| `onboard` | player running on board itself, see <<onboard>>
+|===
+
+When no board, ASID port or NSD server can be opened, player reports it and falls back to `audio`.
+
+[[onboard]]
+=== Playing on board with usplayer
+`usplayer -o onboard tune.sid` uploads tune to player running on board itself and follows it, host emulates nothing. Board needs `_em` firmware. Play time is polled from board, SID songs end as described in <<subtunes>> and keys are listed in <<keys>>. When `usplayer` exits it stops playback on board, except with `--detach`.
+
+* One board is used: `-b` takes one serial number or index as listed by `-lb`, without `-b` first board is used.
+* File is path, or `-` to read it from stdin. Size limit is 65535 bytes.
+* `-s`, `-1`, `-t`, `-f`, `-m` (SID 1 to 4), `-sl` and `-nsl` apply, `-i` prints file info without upload.
+* `-T`, `-S`, `-ms`, `-ss`, `-fa` and `-w` are refused. Other emulation, sound and logging options have no effect.
+* `--mirror` is not used, player prints `mirror   : off, not used with --output=onboard`.
+* Programs (PRG/P00) have no time limit unless `-t` is given.
+* `--detach` uploads, starts and exits, tune keeps playing. Board stops when song length or `-t` time has passed, with `-nsl` and no `-t` it plays on.
+
+Options `--board-stop`, `--board-pause`, `--board-next` and `--board-prev` send command to player on board and exit, no file or `-o` needed. `--board-pause` also resumes. Several commands can be combined, they are sent in order listed above. `-b` picks board.
+
+[source,shell]
+----
+usplayer -o onboard tune.sid
+usplayer -o onboard -s 2 -t 90 -b AB12 tune.sid    # subtune 2, 90 seconds, board AB12
+usplayer -o onboard --detach tune.sid              # start and exit
+usplayer --board-stop                              # stop playback on board
+curl -sS https://example.org/tune.sid | usplayer -o onboard -
+----
+
+[[nsd]]
+=== Playing over network with usplayer
+`usplayer --output=nsd --net-host <ip> tune.sid` plays tune on Network SID Device (NSD) server, port `6581` unless `--net-port` says otherwise. Server can be USBSID-Pico `_w` board with `_net` firmware or software server such as JSidplay2 or sid-device. Player sends same requests to both: batches of writes that grow with round trip of link (from half frame on fast link up to 45000 cycles by default, `--nsd-batch` raises that limit to at most 200000), idle time on following write or as `TRY_DELAY` once it fills batch, and chip count, panning, model and clock at start of tune. +
+When server cannot be reached, player falls back to software audio. +
+Firmware v0.9.1 and newer takes one cycle off delay of every write it plays, cycle that bus access itself costs. Player sends delay between two events as protocol describes it and `--output=nsd` defaults to `--overhead 0`. Use `--overhead 1` against older firmware. `--overhead` option is meant for USBSID-Pico hardware, software servers need `0`. +
+Reset from player (`TRY_RESET`) also clears registers of every SID, as USB reset does. Tune that does not write every register then starts from same state on every play.
+
+[cols="2,5",options="header"]
+|===
+| Option | Meaning
+
+| `-nh H`, `--net-host H` | Server to connect to (default `127.0.0.1`)
+| `-np P`, `--net-port P` | TCP port of server (default `6581`)
+| `-ns N`, `--net-sids N` | Number of SIDs announced to server, at most 15. Default is SID count of tune, 2 for program. When server refuses count, player steps down to 8, 4 or 1 and mutes remaining SIDs
+| `-nk BYTES`, `--nsd-packet BYTES` | Largest `TRY_WRITE` / `TRY_WRITE_EX` payload, 1020 to 16384 (default 1020). Above 1024 needs server that accepts it, Pico W takes 1024 at most. From its source sid-device has 4096 byte receive buffer: payloads above 4092 bytes likely fail (untested). Rejected writes are dropped
+| `-nb CYCLES`, `--nsd-batch CYCLES` | Upper limit of batch time, 45000 to 200000 cycles (default 45000). Server answers `BUSY` past its own queue limit. Raised limit also makes batch size follow slow reply at once
+|===
+
+Values of `-nk` and `-nb` outside their range are clamped to it.
+
+[source,shell]
+----
+usplayer -o nsd -nh 192.168.1.42 tune.sid
+usplayer -o nsd -nh 192.168.1.42 -nb 100000 tune.sid   # longer batches for slow link
+usplayer -o nsd -nh 192.168.1.42 -oh 1 tune.sid        # USBSID-Pico firmware older than v0.9.1
+----
+
+[[keys]]
+=== Keyboard controls of usplayer CLI
+While tune plays, `usplayer` command line player reads single key presses without Enter. Keys are lowercase, up and down arrows are ignored. +
+On Linux and macOS keys are active when stdin is terminal. With stdin on pipe or script keys are off, player prints `press ctrl-c to stop` and ctrl-c stops it. On Windows keys are on and read from console. +
+At start with keys on, player prints list of keys. Right and left arrow work same as `n` and `p`. Bare Esc quits.
 
 [cols="1,4",options="header"]
 |===
 | Key | Action
 
-| space | Pause or resume. The chip is silenced while paused and restored from the register file on resume, the time display freezes
-| n or right arrow | Go to the following subtune. Wraps from the last subtune to the first. Does nothing on a tune with one song.
-| p or left arrow | Previous subtune. Wraps from the first subtune to the last. Does nothing on a tune with one song.
-| r | Restart the current song from its start. Unlike n and p it also works on a tune with a single song.
-| f | Toggle fast forward. This is a seek without pacing, writes are discarded and the chip is silent while it runs. Press again to stop seeking, the chip is caught up from the register file and pacing resumes from that point. The status line shows `>> seeking`. USBSID cannot play faster than the tune timing.
-| 1, 2, 3 | Toggle mute of voice 1, 2 or 3 on the selected SID chip. The selected chip is SID 1 at start.
-| c | Cycle the selected SID chip for the 1, 2 and 3 keys, wraps from the last chip to SID 1. Needs more than one SID
+| space | Pause or resume. Chip is silenced while paused and restored from register file on resume, time display freezes
+| n or right arrow | Go to following subtune. Wraps from last subtune to first. Does nothing on tune with one song.
+| p or left arrow | Previous subtune. Wraps from first subtune to last. Does nothing on tune with one song.
+| r | Restart current song from its start. Unlike n and p it also works on tune with single song.
+| f | Toggle fast forward. This is seek without pacing, writes are discarded and chip is silent while it runs. Press again to stop seeking, chip is caught up from register file and pacing resumes from that point. Status line shows `>> seeking`. USBSID cannot play faster than tune timing.
+| 1, 2, 3 | Toggle mute of voice 1, 2 or 3 on selected SID chip. Selected chip is SID 1 at start.
+| c | Cycle selected SID chip for 1, 2 and 3 keys, wraps from last chip to SID 1. Needs more than one SID
+| m | Toggle mono and stereo. Only with `--output=usbsid` and board of PCB v1.3 or newer, not with `-n`. Prints `audio    : stereo`, `mono`, `switch locked` or `switch unavailable`. Not available with `--output=onboard`.
+| x | Swap sockets live (toggles `-f` mapping). Only with `--output=usbsid` and SID in socket two of board 1, not with `-n`, `-fa` or active `--mirror`. Ignored while paused or fast forwarding. Prints `socket   : two` or `one`. Not available with `--output=onboard`.
 | s | Stop playback and exit.
 | q or Esc | Quit, same effect as s.
-| ctrl-c | Quit, same effect as s (SIGTERM does the same)
+| ctrl-c | Quit, same effect as s (SIGTERM does same)
 |===
 
-=== Subtunes and WAV recording with the usplayer CLI
-A tune with more than one subtune plays from the start song through the last one. Each song ends on its length from the HVSC Songlengths database or the file's own v5 song length table, 5 minutes when neither knows the song, and the player moves on to the following subtune. +
-`-s N` picks the start song. `-1` or `--single` plays only that song and stops when it ends. `-t N` stops after N seconds and also keeps the player on one song. +
-The same rules apply to `-w FILE`: without `-1` the WAV holds every song from the start song through the last. With `-nsl` and no `-t` the song never ends and the WAV keeps growing until ctrl-c.
+Keys m and x are listed at start only when they apply. With `--output=onboard` keys are space, n or right arrow, p or left arrow, r, f, 1, 2, 3, c, s, q, Esc and ctrl-c. They control player running on board, voice keys reach SID 1 to 4.
+
+[[subtunes]]
+=== Subtunes and WAV recording with usplayer CLI
+Tune with more than one subtune plays from start song through last one. Each song ends on its length from HVSC Songlengths database or file's own v5 song length table, 5 minutes when neither knows song, and player moves on to following subtune. +
+`-s N` or `--song N` picks start song. `-1` or `--single` plays only that song and stops when it ends. `-t N` or `--seconds N` stops after N seconds and also keeps player on one song. +
+Same rules apply to `-w FILE`: without `-1` WAV holds every song from start song through last. With `-nsl` and no `-t` song never ends and WAV keeps growing until ctrl-c.
 
 [source,shell]
 ----
-usplayer -w all.wav tune.sid              # every subtune, from the default song on
+usplayer -w all.wav tune.sid              # every subtune, from default song on
 usplayer -s 2 -1 -w song2.wav tune.sid    # subtune 2 only
 usplayer -s 2 -t 90 -w song2.wav tune.sid # subtune 2, first 90 seconds
 ----
+
+=== Other options of usplayer CLI
+==== General
+[cols="2,5",options="header"]
+|===
+| Option | Meaning
+
+| `-h`, `--help` | List all options
+| `-i`, `--info` | Print what file says and exit
+| `-n`, `--no-device` | With `usbsid` and `asid` output: open no device and run unpaced, useful for checking tune
+| `--no-roms` | Run on stub KERNAL, without BASIC and character ROM
+| `-P`, `--pal` | Force PAL timing
+| `-N`, `--ntsc` | Force NTSC timing
+|===
+
+==== Boards and hardware
+[cols="2,5",options="header"]
+|===
+| Option | Meaning
+
+| `-lb`, `--list-boards` | List serial number of every attached board and exit
+| `-b SPEC`, `--boards SPEC` | Open these boards for `usbsid` output, in this order. `SPEC` is comma separated list of serial numbers, for example `AB12,CD34`. SIDs of tune are spread across SIDs of every opened board, first listed board first. Without `-b` one board is used, first in USB bus/port order
+| `-f` | Force playback into socket two, see below
+| `--mirror` | Play tune on both sockets of one board, `usbsid` output only, see <<mirror>>
+| `-fa XX` | Move all SIDs to start at physical base address `$XX` (hex), takes precedence over `-f`
+| `-ss SPEC`, `--select-sids SPEC` | Play only listed SIDs of tune, `usbsid` output only, see below
+| `-rr` | Read SID registers back from chip instead of mirror
+| `-oh N`, `--overhead N` | Cycles one USBSID-Pico hardware access costs, taken off every delay (default 1). `audio` and `wav` always use 0, `nsd` defaults to 0
+|===
+
+With SIDs in socket two, `-f` rotates SIDs of board 1 by number of SIDs in socket one. With one SID in each socket, tune SIDs 1 and 2 swap places. With two SIDs in each socket, SIDs 1 and 2 swap with SIDs 3 and 4. With one SID in socket one and two in socket two, tune SIDs 1, 2 and 3 play on board SIDs 2, 3 and 1. Tune SIDs past last SID of board 1 keep their place. With several boards, `-f` and `-fa` leave FM/OPL unused unless `-ss` names it.
+
+`SPEC` of `-ss` is comma separated list of tune SID numbers counting from 1, each optionally followed by `:SLOT` to name socket it lands on, also counting from 1. `3,4,5` puts tune SIDs 3, 4 and 5 on sockets 1 to 3, `3:1,5:4` puts SID 3 on socket 1 and SID 5 on socket 4. Entry without `:SLOT` takes lowest free socket. At most 4 sockets are used on one board, or every SID of boards opened with `-b`. `fm` or `fm:SLOT` puts FM/OPL of tune on that socket, which has to be configured as FM/OPL on board. With `-ss` given, FM/OPL that is not named is not played.
+
+[[mirror]]
+===== Mirroring sockets
+`--mirror` plays tune on both sockets of one board: tune SID n plays on SID n of socket one and on SID n of socket two. With `-f` socket two is source and socket one receives copy. Every mirrored write is sent twice, which doubles SID write load on USB link and board. Time taken by copy comes off following delays. FM/OPL writes are not mirrored. Key `x` is not available while mirroring is on.
+
+Number of SIDs tune uses decides which boards can mirror it:
+
+* 1 SID tune (PRG/P00 counts as 1): board with SIDs in both sockets
+* 2 SID tune: only board with two SIDs in each socket
+* tune with 3 or more SIDs: not mirrored
+
+Player prints `mirror   : on` with source socket, or `mirror   : off` with reason and plays without mirroring. Reasons for refusal:
+
+* output other than `usbsid`, `-n`, or no board found
+* more than one board opened with `-b`
+* `-fa` or `-ss` given
+* no SID in socket two
+* socket holds fewer SIDs than tune uses
+* quad SID board with socket modes flipped and mixed both on, where SIDs n and n+2 share socket
+* board FM/OPL sits on SID needed for mirroring
+
+[source,shell]
+----
+usplayer --mirror tune.sid
+usplayer --mirror -f tune.sid             # socket two is source
+----
+
+==== Software audio
+These options apply to `audio` and `wav` output. Software SID plays up to 15 SIDs.
+
+[cols="2,5",options="header"]
+|===
+| Option | Meaning
+
+| `-ra N`, `--rate N` | Sample rate (default 44100). Audio device may impose its own
+| `-q Q`, `--quality Q` | `fast` (linear) or `good` (sinc, default)
+| `-st`, `--stereo` | Pan multi-SID tunes by panning hint of v5 file, off by default (one channel)
+| `-rv N`, `--resid-volume N` | SID output level in percent (default 100)
+| `-fv N`, `--fmopl-volume N` | FM/OPL output level in percent (default 100)
+|===
+
+==== Muting and tracing
+`SPEC` is comma separated list of `CHIP:VOICE`, or `CHIP` for all three voices, counting from 1, for example `1:3,2`.
+
+[cols="2,5",options="header"]
+|===
+| Option | Meaning
+
+| `-m SPEC`, `--mute SPEC` | Silence listed voices: gate and sustain are forced off, other writes of voice still reach output
+| `-S SPEC`, `--solo SPEC` | Only writes of listed voices reach output, everything else is dropped
+| `-ms SPEC`, `--mute-solo SPEC` | Silence everything except listed voices, same way as `--mute`
+| `-T FILE`, `--trace FILE` | Write every SID register event to `FILE`: chip, C64 address, register and value, cycle delta, running cycle total and play time. Works with board and with `--wav`, add `-n` for run that only records
+|===
+
+==== Song lengths
+[cols="2,5",options="header"]
+|===
+| Option | Meaning
+
+| `-sl F`, `--songlengths F` | HVSC Songlengths database to use
+| `-nsl`, `--no-songlengths` | Ignore any database and v5 song length table, song does not end by itself
+|===
+
+Without `-sl` database is searched in this order: file named by `$SONGLENGTHS`, HVSC tree named by `$HVSCROOT`, `$HVSC_BASE`, `$HVSC` or `$HVSC_ROOT`, home directory, common HVSC locations of operating system and file named by `$HVSCDB`. Path given with `-sl` is used as is, without search.
+
+==== Logging
+Log lines go to stdout. With `-tim` or `-lmem` status line is hidden.
+
+[cols="2,5",options="header"]
+|===
+| Switch | Logs
+
+| `-srw` | SID reads and writes
+| `-sidr`, `-sidw` | SID reads or SID writes only
+| `-c1rw`, `-c2rw` | CIA1 or CIA2 reads and writes
+| `-vrw`, `-vrrw` | VIC register writes or reads
+| `-lrw` | Every CPU read and write
+| `-llrw` | Reads that come out of ROM
+| `-pla` | Banking changes
+| `-ins` | Every instruction
+| `-tim` | Timers, once per frame
+| `-lmem` | SID registers, once per frame
+|===
 
 
 == Drivers
@@ -83,6 +267,50 @@ include::drivers.adoc[]
 
 == Development
 More information about USBSID-Player is available on the https://github.com/LouDnl/USBSID-Player[github repo]
+
+=== Building usplayer
+Command line player builds with CMake. It needs `pkg-config`, `libusb-1.0`, on Linux also `libudev`, and USBSID-Pico driver in `lib/driver`.
+
+[source,shell]
+----
+git clone https://github.com/LouDnl/USBSID-Player
+cd USBSID-Player
+git clone https://github.com/LouDnl/USBSID-Pico-driver lib/driver
+cmake -S . -B build -DREQUIRE_AUDIO=1
+cmake --build build --parallel
+./build/usplayer -h
+----
+
+Output `asid` is built when https://github.com/thestk/rtmidi[RtMidi] sources are present in `lib/rtmidi` (`RtMidi.cpp` and its headers), repository does not include them. On Linux this also needs ALSA development files.
+
+[cols="2,5",options="header"]
+|===
+| CMake option | Effect
+
+| `-DREQUIRE_AUDIO=1` | Fail configure when software audio cannot be built (default 0)
+| `-DBUILD_TESTS=0` | Skip test suite (default 1), run built suite with `ctest --test-dir build`
+| `-DSTRICT=0` | Do not treat warnings as errors (default 1)
+| `-DEMBED_ROMS=0` | Compile no C64 ROM images in (default 1)
+| `-DFM_YMFM=1` | Use ymfm instead of Nuked-OPL3-fast for FM/OPL, command line player only. Add `-DEXECUTABLE=usplayer-ymfm` to name binary
+| `-DPROFILE=1` | Build with per cycle profiling counters
+| `-DRING_OVERRIDE=1` | Let environment variable `USPLAYER_RING_BYTES` override driver ring size
+| `-DWEB=1` | Build web player
+|===
+
+For embedding in RP2350 firmware see `docs/API_EMBEDDED.md` of USBSID-Player repository.
+
+=== Web player
+Same emulation core compiles to WebAssembly with Emscripten SDK. Build copies `usbsid.js`, `usbsid.mjs` and `usbsid.wasm` into `web/`.
+
+[source,shell]
+----
+source /path/to/emsdk/emsdk_env.sh
+emcmake cmake -S . -B build-web -DWEB=1
+cmake --build build-web --parallel
+python3 -m http.server 8000    # then open http://localhost:8000/web/demo.html
+----
+
+Among outputs of web player are WebUSB (cycle exact) and ASID over Web MIDI (one register snapshot per frame). Both need secure context: `https://` or `http://localhost`. JavaScript API is described in `docs/API_WEB.md` of USBSID-Player repository.
 
 
 == License
