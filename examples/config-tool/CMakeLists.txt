@@ -115,3 +115,21 @@ add_custom_command(TARGET
 target_include_directories(${EXECUTABLE} ${TARGET_INCLUDE_DIRS})
 target_link_libraries(${EXECUTABLE} ${TARGET_LL})
 target_sources(${EXECUTABLE} PUBLIC ${SOURCEFILES})
+
+### Clone bus layer tests, mock bus only, no driver and no board
+### cmake -S . -B build -DCFG_CLONE_TESTS=ON && cmake --build build && (cd build && ctest)
+option(CFG_CLONE_TESTS "Build and register the cfg_clone_test ctest target" OFF)
+if(CFG_CLONE_TESTS)
+  enable_testing()
+  add_executable(cfg_clone_test
+    tests/cfg_clone_test.c
+    cfg_clone_bus.c
+    cfg_clone_chips.c
+  )
+  target_include_directories(cfg_clone_test PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}
+    ${US_DRIVER_DIR}
+  )
+  target_compile_options(cfg_clone_test PRIVATE -Wall -Wextra)
+  add_test(NAME cfg_clone_test COMMAND cfg_clone_test)
+endif(CFG_CLONE_TESTS)
