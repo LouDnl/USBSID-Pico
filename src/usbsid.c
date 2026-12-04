@@ -1098,30 +1098,45 @@ void __us_noreturn core0_loop(void)
       led_runner();
     }
 
-    #if defined(USE_NET) && (PCB_VERSION_INT >= 15)
+    #if defined(CYW43_WL_GPIO_LED_PIN)
     /* On pico_w and pico2_w the LED is controlled via the WiFi module and
      * the wifi SPI control expects single threaded calling. This forces the
-     * firmware to blink via Core0 */
-    if (detected_sid_change) led_fast_blink();
+     * firmware to blink via Core0.
+     * Blink on every _w build type while the configuration awaits
+     * acknowledge (PCB v1.5+), skip during a bus heavy operation */
+    static bool cyw43_led_blinked = false;
+    bool cyw43_led_blink = (config_unacknowledged() && !bus_heavy_op_active());
+    if __us_unlikely(cyw43_led_blink) {
+      led_fast_blink();
+      cyw43_led_blinked = true;
+    }
     #endif
 
     #if defined(USE_NET)
     /* LED tracks actual WiFi or Bluetooth connection status
      * - off while neither is connected
      * - on once WiFi is associated with an IP, or a Bluetooth SPP channel is open
-     * Skipped while detected_sid_change is true. It never fights led_fast_blink()'s
-     * priority indicator over the same GPIO.
+     * Skipped while the configuration awaits acknowledge. It never fights
+     * led_fast_blink()'s priority indicator over the same GPIO.
      * Only touches the GPIO on an actual state change, not every loop tick
      * - it's a real SPI transaction to the CYW43439
-     * - always runs on this core: no cross-core race */
-    if (!detected_sid_change) {
+     * - always runs on this core: no cross-core race
+     * Rewrite GPIO once after blinking: the blink leaves it in any state */
+    if (!config_unacknowledged()) {
       static bool wifi_led_on = false;
       bool want_on = usbsid_config.LED.enabled
         && (net_wifi_is_connected() || net_bt_is_connected());
-      if (want_on != wifi_led_on) {
+      if ((want_on != wifi_led_on) || cyw43_led_blinked) {
         wifi_led_on = want_on;
+        cyw43_led_blinked = false;
         cyw43_arch_gpio_put(BUILTIN_LED, wifi_led_on);
       }
+    }
+    #elif defined(CYW43_WL_GPIO_LED_PIN)
+    /* Put the LED back to its configured state once after blinking */
+    if (cyw43_led_blinked && !config_unacknowledged()) {
+      cyw43_led_blinked = false;
+      cyw43_arch_gpio_put(BUILTIN_LED, usbsid_config.LED.enabled);
     }
     #endif
 
