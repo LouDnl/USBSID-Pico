@@ -2350,7 +2350,7 @@ void apply_clockrate(int n_clock, bool suspend_sids)
  * @brief Sanity-check usbsid_config.clock_rate against the known clock values
  *
  * If not using an external clock and `clock_rate` is not one of
- * CLOCK_DEFAULT, CLOCK_PAL, CLOCK_NTSC or CLOCK_DREAN, resets the clock
+ * CLOCK_DEFAULT, CLOCK_PAL, CLOCK_NTSC, CLOCK_NTSC2 or CLOCK_DREAN, resets clock
  * rate/refresh rate/raster rate to the default entry, saves and reloads the
  * config, and resets the MCU.
  */
@@ -2361,6 +2361,7 @@ void verify_clockrate(void)
       case CLOCK_DEFAULT:
       case CLOCK_PAL:
       case CLOCK_NTSC:
+      case CLOCK_NTSC2:
       case CLOCK_DREAN:
         break;
       default:
