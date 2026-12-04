@@ -118,6 +118,17 @@ typedef enum {
 #endif
 #define NSD_ENTRIES_MIN  256             /* free-entry floor -> report BUSY */
 
+/* Periodic NSD stats line, see nsd_debug_print(). On with USBSID_DEBUG,
+ * -DNSD_DEBUG_STATS=0 drops it from a debug build. Off: no counters, no
+ * code, no core 1 cost. */
+#ifndef NSD_DEBUG_STATS
+#ifdef USBSID_DEBUG
+#define NSD_DEBUG_STATS 1
+#else
+#define NSD_DEBUG_STATS 0
+#endif
+#endif
+
 /* Function prototypes */
 void     nsd_init(void);
 bool     nsd_session_open(const nsd_transport_t *t);   /* false if a session is already live */
@@ -125,6 +136,9 @@ bool     nsd_session_is_active(void);
 uint16_t nsd_feed(const uint8_t *data, uint16_t len);  /* returns bytes consumed */
 void     nsd_session_close(void);
 void     nsd_drain_task(void);                         /* core 1 */
+#if NSD_DEBUG_STATS
+void     nsd_debug_print(int8_t rssi_dbm, bool rssi_ok, const char *extra); /* core 0, one stats line */
+#endif
 
 #ifdef __cplusplus
   }

@@ -40,6 +40,10 @@
 #include "lwip/udp.h"
 #include "lwip/pbuf.h"
 #include "lwip/ip4_addr.h"
+#if NSD_DEBUG_STATS
+#include "lwip/stats.h"
+#include "lwip/memp.h"
+#endif
 
 #ifndef NSD_DEFAULT_PORT
 #define NSD_DEFAULT_PORT 6581
@@ -494,6 +498,181 @@ static void wifi_connect_fail(const char *why, int code)
   next_connect_attempt_ms = time_us_64() / 1000 + WIFI_RECONNECT_BACKOFF_MS;
 }
 
+#if NSD_DEBUG_STATS
+#define NSD_DEBUG_PERIOD_MS 1000
+/* lwIP counters the stats line reads, lwipopts.h turns them on */
+#define NSD_DEBUG_LWIP (LWIP_STATS && TCP_STATS && LINK_STATS && IP_STATS && MEMP_STATS)
+
+/* Core 0 only. Times in microseconds, max fields restart after each print */
+static uint64_t nsd_debug_next_ms = 0;   /* 0 = no session at the last tick */
+static uint64_t nsd_debug_upd_ret = 0;   /* time_us_64() at the last net_wifi_update() return */
+static uint64_t nsd_debug_poll_max = 0;  /* Longest return-to-entry gap of net_wifi_update() */
+static uint64_t nsd_debug_upd_max = 0;   /* Longest net_wifi_update() run */
+static uint8_t  nsd_debug_nrtx_last = 0; /* nsd_client_pcb->nrtx at the last sample */
+static uint32_t nsd_debug_rexmit = 0;    /* nsd_client_pcb retransmits seen */
+
+#if NSD_DEBUG_LWIP
+/* lwIP counter values at the last print */
+typedef struct {
+  STAT_COUNTER tcp_drop, tcp_err, tcp_mem, tcp_chk, tcp_len;
+  STAT_COUNTER link_drop, link_mem, ip_drop, pool_err;
+} nsd_debug_lwip_t;
+static nsd_debug_lwip_t nsd_debug_lw;
+
+/**
+ * @brief Read lwIP counters the stats line prints
+ *
+ * @param s receives counter values
+ */
+static void nsd_debug_lwip_take(nsd_debug_lwip_t *s)
+{
+  struct stats_mem *pool = lwip_stats.memp[MEMP_PBUF_POOL];
+  s->tcp_drop  = lwip_stats.tcp.drop;
+  s->tcp_err   = lwip_stats.tcp.err;
+  s->tcp_mem   = lwip_stats.tcp.memerr;
+  s->tcp_chk   = lwip_stats.tcp.chkerr;
+  s->tcp_len   = lwip_stats.tcp.lenerr;
+  s->link_drop = lwip_stats.link.drop;
+  s->link_mem  = lwip_stats.link.memerr;
+  s->ip_drop   = lwip_stats.ip.drop;
+  s->pool_err  = pool ? pool->err : 0;
+}
+
+/**
+ * @brief Wrap-safe counter delta
+ *
+ * @param cur counter value
+ * @param last counter value at the last print
+ * @return unsigned long increase
+ */
+static unsigned long nsd_debug_delta(STAT_COUNTER cur, STAT_COUNTER last)
+{
+  return (unsigned long)(STAT_COUNTER)(cur - last);
+}
+#endif
+
+/**
+ * @brief Count retransmits on the NSD client pcb, core 0 only
+ *
+ * lwIP keeps no retransmit total: sample pcb->nrtx (retransmits of the
+ * oldest unacked segment, cleared by an ACK) once per net_wifi_update().
+ */
+static void nsd_debug_sample_pcb(void)
+{
+  if (!nsd_client_pcb) {
+    nsd_debug_nrtx_last = 0;
+    return;
+  }
+  uint8_t n = nsd_client_pcb->nrtx;
+  if (n > nsd_debug_nrtx_last) nsd_debug_rexmit += (uint32_t)(n - nsd_debug_nrtx_last);
+  nsd_debug_nrtx_last = n;
+}
+
+/**
+ * @brief Clear loop and lwIP stats at the first tick of a session
+ */
+static void nsd_debug_wifi_reset(void)
+{
+  nsd_debug_poll_max = 0;
+  nsd_debug_upd_max = 0;
+  nsd_debug_rexmit = 0;
+#if NSD_DEBUG_LWIP
+  nsd_debug_lwip_take(&nsd_debug_lw);
+#endif
+}
+
+/**
+ * @brief Print the NSD stats line once per NSD_DEBUG_PERIOD_MS while a
+ *        session is active, core 0 only
+ *
+ * The RSSI ioctl blocks, once per line. Appends core 0 loop, lwIP
+ * and NSD pcb fields to the nsd.c fields.
+ */
+static void nsd_debug_tick(void)
+{
+  if (!nsd_session_is_active()) {
+    nsd_debug_next_ms = 0;
+    return;
+  }
+  uint64_t t_ms = time_us_64() / 1000;
+  if (nsd_debug_next_ms == 0) {
+    nsd_debug_next_ms = t_ms + NSD_DEBUG_PERIOD_MS; /* First line one period after open */
+    nsd_debug_wifi_reset();
+    return;
+  }
+  if (t_ms < nsd_debug_next_ms) return;
+  nsd_debug_next_ms = t_ms + NSD_DEBUG_PERIOD_MS;
+
+  char extra[256];
+  int n = snprintf(extra, sizeof(extra), " pollmax=%lums updmax=%lums",
+    (unsigned long)(nsd_debug_poll_max / 1000u), (unsigned long)(nsd_debug_upd_max / 1000u));
+  nsd_debug_poll_max = 0;
+  nsd_debug_upd_max = 0;
+  if (n < 0 || n >= (int)sizeof(extra)) n = (int)sizeof(extra) - 1;
+
+#if NSD_DEBUG_LWIP
+  nsd_debug_lwip_t c;
+  nsd_debug_lwip_take(&c);
+  struct stats_mem *pool = lwip_stats.memp[MEMP_PBUF_POOL];
+  int m = snprintf(extra + n, sizeof(extra) - (size_t)n,
+    " tcp=%lu/%lu/%lu/%lu/%lu/%lu link=%lu/%lu ip=%lu pool=%lu/%u/%u",
+    nsd_debug_delta(c.tcp_drop, nsd_debug_lw.tcp_drop),
+    nsd_debug_delta(c.tcp_err, nsd_debug_lw.tcp_err),
+    nsd_debug_delta(c.tcp_mem, nsd_debug_lw.tcp_mem),
+    (unsigned long)nsd_debug_rexmit,
+    nsd_debug_delta(c.tcp_chk, nsd_debug_lw.tcp_chk),
+    nsd_debug_delta(c.tcp_len, nsd_debug_lw.tcp_len),
+    nsd_debug_delta(c.link_drop, nsd_debug_lw.link_drop),
+    nsd_debug_delta(c.link_mem, nsd_debug_lw.link_mem),
+    nsd_debug_delta(c.ip_drop, nsd_debug_lw.ip_drop),
+    nsd_debug_delta(c.pool_err, nsd_debug_lw.pool_err),
+    pool ? (unsigned)pool->max : 0u, pool ? (unsigned)pool->avail : 0u);
+  nsd_debug_lw = c;
+  if (pool) pool->max = pool->used; /* High-water mark per print window */
+#else
+  int m = snprintf(extra + n, sizeof(extra) - (size_t)n, " lwip=off rexmit=%lu",
+    (unsigned long)nsd_debug_rexmit);
+#endif
+  nsd_debug_rexmit = 0;
+  if (m > 0) n += m;
+  if (n >= (int)sizeof(extra)) n = (int)sizeof(extra) - 1;
+
+  int ooseq = 0;
+#if TCP_QUEUE_OOSEQ
+  ooseq = (nsd_client_pcb && nsd_client_pcb->ooseq) ? 1 : 0;
+#endif
+  snprintf(extra + n, sizeof(extra) - (size_t)n, " ooseq=%d", ooseq);
+
+  int8_t rssi_dbm = 0;
+  bool rssi_ok = net_wifi_get_rssi(&rssi_dbm);
+  nsd_debug_print(rssi_dbm, rssi_ok, extra);
+}
+
+static void net_wifi_update_run(void);
+
+/**
+ * @brief net_wifi_update() with core 0 loop timing for the stats line
+ *
+ * pollmax: longest time from a return to re-entry: rest of
+ * the core 0 loop with cyw43_arch_poll() (usbsid.c), plus loops a bus
+ * heavy operation skips. updmax: longest run of the update itself.
+ * Stats print runs between the two marks, it counts in neither.
+ */
+void net_wifi_update(void)
+{
+  uint64_t t_enter = time_us_64();
+  if (nsd_debug_upd_ret != 0 && (t_enter - nsd_debug_upd_ret) > nsd_debug_poll_max) {
+    nsd_debug_poll_max = t_enter - nsd_debug_upd_ret;
+  }
+  net_wifi_update_run();
+  uint64_t run = time_us_64() - t_enter;
+  if (run > nsd_debug_upd_max) nsd_debug_upd_max = run;
+  nsd_debug_sample_pcb();
+  if (wifi_started && wifi_state == WSTATE_CONNECTED) nsd_debug_tick();
+  nsd_debug_upd_ret = time_us_64();
+}
+#endif
+
 /**
  * @brief Per-loop update: station (re)connect state machine
  *
@@ -513,7 +692,11 @@ static void wifi_connect_fail(const char *why, int code)
  * chip is still running, which corrupts its internal state even when the
  * eventual link status reports clean UP. Keep the NONET-only rule if this
  * is ever touched again. */
+#if NSD_DEBUG_STATS
+static void net_wifi_update_run(void)
+#else
 void net_wifi_update(void)
+#endif
 {
   nsd_tcp_listen_service();
   if (!wifi_started) return;   /* Radio never powered - see net_wifi_start() */

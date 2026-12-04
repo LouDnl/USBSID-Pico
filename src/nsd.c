@@ -156,6 +156,126 @@ static bool nsd_fmopl_active = false;
 static const nsd_transport_t *g_transport = NULL;
 static bool session_active = false;
 
+#if NSD_DEBUG_STATS
+/* Stats for nsd_debug_print(), one writer per counter.
+ * nsd_dbg_underruns: core 1 only, free-running, raised once each time
+ *                    nsd_drain_task() finds the ring empty after a write.
+ * Rest:              core 0 only, cleared by nsd_session_open().
+ *                    nsd_dbg_underrun_base holds nsd_dbg_underruns at
+ *                    session open. Times in microseconds. The max/min
+ *                    fields restart after each print. */
+static volatile uint32_t nsd_dbg_underruns = 0;
+static uint32_t nsd_dbg_underrun_base = 0;
+static uint32_t nsd_dbg_flushes = 0;
+static uint32_t nsd_dbg_flush_quads = 0;  /* Entries queued at each FLUSH */
+static uint32_t nsd_dbg_resets = 0;       /* TRY_RESET calls */
+static uint32_t nsd_dbg_resets_ok = 0;    /* TRY_RESET answered OK */
+static uint32_t nsd_dbg_silences = 0;     /* nsd_silence() calls */
+static uint32_t nsd_dbg_reads_ok = 0;     /* TRY_READ/TRY_READ_EX answered READ */
+static uint32_t nsd_dbg_reads_busy = 0;   /* TRY_READ/TRY_READ_EX answered BUSY */
+static uint32_t nsd_dbg_rdbusy_run = 0;   /* Consecutive BUSY read answers, current run */
+static uint32_t nsd_dbg_rdbusy_max = 0;   /* Longest BUSY read run */
+static uint64_t nsd_dbg_feed_last = 0;    /* time_us_64() at the last nsd_feed() return */
+static uint64_t nsd_dbg_feed_gap_max = 0; /* Longest gap between nsd_feed() calls */
+static uint64_t nsd_dbg_feed_time_max = 0;  /* Longest time inside one nsd_feed() */
+static uint32_t nsd_dbg_q_min = UINT32_MAX; /* Fewest queued cycles at an nsd_feed() entry */
+static uint64_t nsd_dbg_print_last = 0;   /* time_us_64() at the last print */
+static uint32_t nsd_dbg_req = 0;          /* Requests dispatched */
+static uint32_t nsd_dbg_wr = 0;           /* TRY_WRITE/TRY_WRITE_EX requests */
+static uint32_t nsd_dbg_wr_busy = 0;      /* TRY_WRITE/TRY_WRITE_EX answered BUSY */
+static uint32_t nsd_dbg_wr_pl_max = 0;    /* Largest TRY_WRITE/TRY_WRITE_EX payload, bytes */
+static uint32_t nsd_dbg_wr_pl_sum = 0;    /* TRY_WRITE/TRY_WRITE_EX payload total, bytes */
+
+static uint32_t nsd_pending_cycles(void);
+
+/**
+ * @brief Clear the core 0 stats at session open, core 0 only
+ */
+static void nsd_debug_reset(void)
+{
+  uint64_t t = time_us_64();
+  nsd_dbg_underrun_base = nsd_dbg_underruns;
+  nsd_dbg_flushes = 0;
+  nsd_dbg_flush_quads = 0;
+  nsd_dbg_resets = 0;
+  nsd_dbg_resets_ok = 0;
+  nsd_dbg_silences = 0;
+  nsd_dbg_reads_ok = 0;
+  nsd_dbg_reads_busy = 0;
+  nsd_dbg_rdbusy_run = 0;
+  nsd_dbg_rdbusy_max = 0;
+  nsd_dbg_feed_last = t;
+  nsd_dbg_feed_gap_max = 0;
+  nsd_dbg_feed_time_max = 0;
+  nsd_dbg_q_min = UINT32_MAX;
+  nsd_dbg_print_last = t;
+  nsd_dbg_req = 0;
+  nsd_dbg_wr = 0;
+  nsd_dbg_wr_busy = 0;
+  nsd_dbg_wr_pl_max = 0;
+  nsd_dbg_wr_pl_sum = 0;
+}
+
+/**
+ * @brief Track an nsd_feed() entry: gap since the last return and
+ *        fewest queued cycles, core 0 only
+ *
+ * @return uint64_t entry time for nsd_debug_feed_leave()
+ */
+static uint64_t nsd_debug_feed_enter(void)
+{
+  uint64_t t = time_us_64();
+  uint64_t gap = t - nsd_dbg_feed_last;
+  if (gap > nsd_dbg_feed_gap_max) nsd_dbg_feed_gap_max = gap;
+  uint32_t cycles = nsd_pending_cycles();
+  if (cycles < nsd_dbg_q_min) nsd_dbg_q_min = cycles;
+  return t;
+}
+
+/**
+ * @brief Track an nsd_feed() return: time spent inside, core 0 only
+ *
+ * @param t_enter entry time from nsd_debug_feed_enter()
+ */
+static void nsd_debug_feed_leave(uint64_t t_enter)
+{
+  uint64_t t = time_us_64();
+  if ((t - t_enter) > nsd_dbg_feed_time_max) nsd_dbg_feed_time_max = t - t_enter;
+  nsd_dbg_feed_last = t;
+}
+
+/**
+ * @brief Count a TRY_READ/TRY_READ_EX answer and its BUSY run, core 0 only
+ *
+ * A READ or ERROR answer ends the run, other commands leave it as is.
+ *
+ * @param resp response code sent
+ */
+static void nsd_debug_read(uint8_t resp)
+{
+  if (resp == NSD_RESP_BUSY) {
+    nsd_dbg_reads_busy++;
+    nsd_dbg_rdbusy_run++;
+    if (nsd_dbg_rdbusy_run > nsd_dbg_rdbusy_max) nsd_dbg_rdbusy_max = nsd_dbg_rdbusy_run;
+    return;
+  }
+  if (resp == NSD_RESP_READ) nsd_dbg_reads_ok++;
+  nsd_dbg_rdbusy_run = 0;
+}
+
+/**
+ * @brief PHI1 cycles to milliseconds at the current clock rate
+ *
+ * @param cycles PHI1 cycles
+ * @return uint32_t milliseconds, 0 without a clock rate
+ */
+static uint32_t nsd_debug_ms(uint32_t cycles)
+{
+  uint32_t hz = usbsid_config.clock_rate;
+  return hz ? (uint32_t)(((uint64_t)cycles * 1000u) / hz) : 0;
+}
+#endif
+
 /**
  * @brief Reset the byte-reassembly state machine
  */
@@ -621,6 +741,9 @@ static bool nsd_chiptype_for_base(uint8_t base_address, uint8_t *chiptype_out)
  */
 static void nsd_silence(void)
 {
+#if NSD_DEBUG_STATS
+  nsd_dbg_silences++;
+#endif
   if (!bus_try_claim(BUS_OWNER_NET)) return;
   mute_sid();
   if (nsd_fmopl_socket_active()) {
@@ -631,6 +754,10 @@ static void nsd_silence(void)
 
 static uint16_t handle_flush(uint8_t *resp_buf)
 {
+#if NSD_DEBUG_STATS
+  nsd_dbg_flushes++;
+  nsd_dbg_flush_quads += net_ring_count();
+#endif
   nsd_ring_reset();
   nsd_silence();
   resp_buf[0] = NSD_RESP_OK;
@@ -693,6 +820,9 @@ static uint16_t handle_mute(uint8_t sid_number, const uint8_t *payload, uint16_t
 
 static uint16_t handle_try_reset(uint8_t volume, uint8_t *resp_buf)
 {
+#if NSD_DEBUG_STATS
+  nsd_dbg_resets++;
+#endif
   /* Ring idle, then every queued PIO write landed: none after the reset */
   if (!nsd_quiescent() || !nsd_bus_settled()) {
     resp_buf[0] = NSD_RESP_BUSY;
@@ -715,6 +845,9 @@ static uint16_t handle_try_reset(uint8_t volume, uint8_t *resp_buf)
     if (nsd_sid_active(base)) cycled_write_operation((uint8_t)(base + 0x18), volume, 0);
   }
   bus_release(BUS_OWNER_NET);
+#if NSD_DEBUG_STATS
+  nsd_dbg_resets_ok++;
+#endif
   resp_buf[0] = NSD_RESP_OK;
   return 1;
 }
@@ -1147,6 +1280,16 @@ static void process_nsd_command(const uint8_t *header, const uint8_t *payload, u
       break;
   }
 
+#if NSD_DEBUG_STATS
+  if (cmd == NSD_CMD_TRY_READ || cmd == NSD_CMD_TRY_READ_EX) nsd_debug_read(resp_buf[0]);
+  nsd_dbg_req++;
+  if (cmd == NSD_CMD_TRY_WRITE || cmd == NSD_CMD_TRY_WRITE_EX) {
+    nsd_dbg_wr++;
+    nsd_dbg_wr_pl_sum += payload_len;
+    if (payload_len > nsd_dbg_wr_pl_max) nsd_dbg_wr_pl_max = payload_len;
+    if (resp_buf[0] == NSD_RESP_BUSY) nsd_dbg_wr_busy++;
+  }
+#endif
   nsd_send(resp_buf, resp_len);
 }
 
@@ -1162,6 +1305,10 @@ static void process_nsd_command(const uint8_t *header, const uint8_t *payload, u
  */
 uint16_t nsd_feed(const uint8_t *data, uint16_t len)
 {
+#if NSD_DEBUG_STATS
+  bool dbg_feed = session_active;
+  uint64_t dbg_enter = dbg_feed ? nsd_debug_feed_enter() : 0;
+#endif
   for (uint16_t i = 0; i < len; i++) {
     uint8_t byte = data[i];
 
@@ -1204,6 +1351,9 @@ uint16_t nsd_feed(const uint8_t *data, uint16_t len)
     }
   }
 
+#if NSD_DEBUG_STATS
+  if (dbg_feed) nsd_debug_feed_leave(dbg_enter);
+#endif
   return len;
 }
 
@@ -1237,6 +1387,9 @@ bool nsd_session_open(const nsd_transport_t *t)
   session_active = true;
   nsd_reasm_reset();
   nsd_fmopl_active = false; /* "disabled by default on a new connection" (spec) */
+#if NSD_DEBUG_STATS
+  nsd_debug_reset();
+#endif
   return true;
 }
 
@@ -1263,6 +1416,76 @@ bool nsd_session_is_active(void)
   return session_active;
 }
 
+#if NSD_DEBUG_STATS
+/**
+ * @brief Print one NSD stats line while a session is active, core 0 only
+ *
+ * Read only, except feed gap maximum, cleared after each print. A
+ * gap still open at print time counts: a stalled client shows at once.
+ *
+ * @param rssi_dbm WiFi RSSI in dBm
+ * @param rssi_ok false prints rssi=n/a
+ * @param extra transport fields appended to the line, NULL for none
+ */
+void nsd_debug_print(int8_t rssi_dbm, bool rssi_ok, const char *extra)
+{
+  if (!session_active) return;
+
+  uint64_t t = time_us_64();
+  uint64_t dt = t - nsd_dbg_print_last;
+  nsd_dbg_print_last = t;
+
+  uint64_t gap = t - nsd_dbg_feed_last;
+  if (gap < nsd_dbg_feed_gap_max) gap = nsd_dbg_feed_gap_max;
+  nsd_dbg_feed_gap_max = 0;
+  uint64_t feed_max = nsd_dbg_feed_time_max;
+  nsd_dbg_feed_time_max = 0;
+  uint32_t rdbusy_max = nsd_dbg_rdbusy_max;
+  nsd_dbg_rdbusy_max = 0;
+  uint32_t req = nsd_dbg_req;
+  uint32_t wr = nsd_dbg_wr;
+  uint32_t wr_busy = nsd_dbg_wr_busy;
+  uint32_t pl_max = nsd_dbg_wr_pl_max;
+  uint32_t pl_avg = wr ? (nsd_dbg_wr_pl_sum / wr) : 0;
+  nsd_dbg_req = 0;
+  nsd_dbg_wr = 0;
+  nsd_dbg_wr_busy = 0;
+  nsd_dbg_wr_pl_max = 0;
+  nsd_dbg_wr_pl_sum = 0;
+
+  uint32_t cycles = nsd_pending_cycles();
+  uint32_t q_min = (nsd_dbg_q_min == UINT32_MAX) ? cycles : nsd_dbg_q_min; /* No feed: current */
+  nsd_dbg_q_min = UINT32_MAX;
+
+  char rssi[12];
+  if (rssi_ok) snprintf(rssi, sizeof(rssi), "%ddBm", (int)rssi_dbm);
+  else         snprintf(rssi, sizeof(rssi), "n/a");
+
+  usNSD("stats rssi=%s q=%lums/%lucyc ring=%lu/%u free=%lu busy=%d underrun=%lu gap=%lums flush=%lu flushq=%lu reset=%lu/%lu silence=%lu"
+        " reads_ok=%lu reads_busy=%lu dt=%lums feedmax=%lums rdbusymax=%lu q_min=%lums%s"
+        " req=%lu wr=%lu maxpl=%lu avgpl=%lu wrbusy=%lu\n",
+    rssi,
+    (unsigned long)nsd_debug_ms(cycles), (unsigned long)cycles,
+    (unsigned long)net_ring_count(), (unsigned)NET_RING_ENTRIES,
+    (unsigned long)net_ring_free(),
+    nsd_ring_busy_latched ? 1 : 0,
+    (unsigned long)(nsd_dbg_underruns - nsd_dbg_underrun_base),
+    (unsigned long)(gap / 1000u),
+    (unsigned long)nsd_dbg_flushes, (unsigned long)nsd_dbg_flush_quads,
+    (unsigned long)nsd_dbg_resets_ok, (unsigned long)nsd_dbg_resets,
+    (unsigned long)nsd_dbg_silences,
+    (unsigned long)nsd_dbg_reads_ok, (unsigned long)nsd_dbg_reads_busy,
+    (unsigned long)(dt / 1000u),
+    (unsigned long)(feed_max / 1000u),
+    (unsigned long)rdbusy_max,
+    (unsigned long)nsd_debug_ms(q_min),
+    extra ? extra : "",
+    (unsigned long)req, (unsigned long)wr,
+    (unsigned long)pl_max, (unsigned long)pl_avg,
+    (unsigned long)wr_busy);
+}
+#endif
+
 /**
  * @brief Core 1 task to drain the NSD write ring
  *
@@ -1282,6 +1505,9 @@ void nsd_drain_task(void)
 {
   uint8_t quad[4];
   bool dropped;
+#if NSD_DEBUG_STATS
+  bool wrote = false; /* Last entry taken was played, not dropped */
+#endif
 
   /* Retire dropped entries first, no bus needed */
   while (net_ring_dropped() > 0 && net_ring_pop(quad, &dropped)) {
@@ -1329,8 +1555,16 @@ void nsd_drain_task(void)
       /* MUTE came in while this write was under way: silence again */
       if (!raw && gen != nsd_mute_gen && nsd_write_is_muted(reg)) nsd_mute_voice(reg);
     }
+#if NSD_DEBUG_STATS
+    wrote = !dropped; /* Last entry dropped: FLUSH or close emptied the ring, no underrun */
+#endif
     net_ring_advance();
   }
+
+#if NSD_DEBUG_STATS
+  /* net_ring_peek() found the ring empty: one underrun per empty transition */
+  if (wrote && session_active) nsd_dbg_underruns++;
+#endif
 
   bus_release(BUS_OWNER_NET);
 }

@@ -84,6 +84,28 @@
 #define ETHARP_DEBUG                LWIP_DBG_ON
 #endif
 
+/* lwIP counters for the NSD stats line (net_wifi.c), same rule as
+ * NSD_DEBUG_STATS in nsd.h: on with USBSID_DEBUG unless
+ * -DNSD_DEBUG_STATS=0. Every TU sees the same result, lwip_stats
+ * layout stays consistent. Counters only, no display code. */
+#if (defined(NSD_DEBUG_STATS) && NSD_DEBUG_STATS) || (!defined(NSD_DEBUG_STATS) && defined(USBSID_DEBUG))
+#undef  LWIP_STATS
+#define LWIP_STATS                  1
+#define LWIP_STATS_DISPLAY          0
+#define LINK_STATS                  1
+#define IP_STATS                    1
+#define TCP_STATS                   1
+#define MEMP_STATS                  1
+#define ETHARP_STATS                0
+#define IPFRAG_STATS                0
+#define ICMP_STATS                  0
+#define IGMP_STATS                  0
+#define UDP_STATS                   0
+#define MEM_STATS                   0
+#define SYS_STATS                   0
+#define MIB2_STATS                  0
+#endif
+
 #if defined(USE_USB_NET)
 /* USB CDC-NCM build: driven by net_usb_task() from core 0 after tud_task()
  * instead of cyw43_arch_poll(). One spare UDP pcb beside the DHCP client
