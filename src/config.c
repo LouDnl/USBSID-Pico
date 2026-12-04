@@ -1755,11 +1755,12 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
         set_backsid_filter_type(buffer[2],buffer[3]);
       }
       if (buffer[1] == 8) {
-        cycled_write_operation(0x1d,0x50,6);
+        uint8_t plusaddr = (buffer[2] != 0 ? buffer[2] : 0x00);
+        cycled_write_operation((0x1d + plusaddr),0x50,6);
         cycled_delay_operation(100);
-        cycled_write_operation(0x1e,0x44,6);
+        cycled_write_operation((0x1e + plusaddr),0x44,6);
         cycled_delay_operation(100);
-        uint8_t result = cycled_read_operation(0x1e,6);
+        uint8_t result = cycled_read_operation((0x1e + plusaddr),6);
         usNFO("PDSID: $%02x\n",result);
       }
       if (buffer[1] == 9) {
@@ -1802,10 +1803,6 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
           dcyc, (float)(dcyc * sid_us),
           (test_after - test_before)
         );
-      }
-      if (buffer[1] == 0x0b) {
-        detect_socket_change();
-        clear_dma_channels();
       }
       #if PCB_VERSION_INT >= 15
       if (buffer[1] == 0x0c) {
@@ -1873,25 +1870,6 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
     case WRITE_CLONECHIP: /* Write configuration / data to clone Chips */
       write_chip_configuration(buffer[2]);
       break;
-    #if 0 /* TODO: Deprecate and remove */
-    case PDSID: /* TODO: Deprecate and remove */
-      if (buffer[1] == 0) {
-        usCFG("Toggle PDSID type\n");
-        reset_switch_pdsid_type();
-        break;
-      } else if (buffer[1] == 1) {
-        usCFG("Set PDSID type: %d @ $%02x]\n",buffer[3],buffer[2]);
-        if (!set_pdsid_sid_type(buffer[2],buffer[3])) {
-          usERR("Failed to set PDSID type!\n");
-        }
-        break;
-      } else if (buffer[1] == 2) {
-        uint8_t result = read_pdsid_sid_type(buffer[2]);
-        usCFG("Read PDSID result: %d @ $%02x]\n",result,buffer[2]);
-        break;
-      }
-      break;
-    #endif
 #if defined(ONBOARD_EMULATOR)
     case UPLOAD_SID_START:
       /* REVERT NOTE: this used to stage the incoming file in its own
