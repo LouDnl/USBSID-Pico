@@ -136,5 +136,9 @@
 !examples/config-tool/tests
 !examples/config-tool/tests/*.c
 
+# Re-ignore scratch, temp, old, archive etc
+# cases/v1.5/spotUp-LouD_remix/scratch/
+scratch
+
 # Ignore txt files unless specified (at the end so it's always ignored)
 *.txt
