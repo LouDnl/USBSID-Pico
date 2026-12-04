@@ -2,6 +2,113 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
+* Rejoin WiFi on changed credentials at `WIFI_APPLY`, without a reboot
+  - changed SSID or PSK: drop a TCP NSD client, leave current AP and join with new credentials after 1 s
+  - changed hostname alone: send a DHCP renew
+  - unchanged settings do nothing
+  - leave AP on `WIFI_FORGET`, radio stays powered
+* Fix FPGASID diag readback values
+  - read select pins from diag register $0E instead of $0D (PCA revision)
+  - reset static clock period sum before each loop of 10 reads, a leftover value corrupted reply bytes 12..13 and printed clock
+  - carry full 8 byte unique id in reply bytes 14..21
+  - move slot bytes to 22..33 (SID1 A, SID2 A, SID1 B, SID2 B), bytes 34..61 are zero and reply length stays 64 bytes
+* Fix web `Config` tab staying open in modes without WebUSB
+  - a direct `/config` visit in ReSIDfp or ASID mode returns to `Player`
+* Report WiFi RSSI in the `WIFI_STATUS` reply
+  - grow the reply from 2 to 4 bytes: link, NSD session, RSSI valid and RSSI in dBm
+  - show the RSSI with `cfg_usbsid -wifis`, a 2 byte reply counts as a read failure
+* Raise the NSD buffers on RP2350 to absorb WiFi latency
+  - RP2350 (Pico 2 W, Pico 2 USB net): accept packet payloads of up to 16384 bytes, grow the write ring to 16384 entries, raise its TCP receive window to 16 segments, report BUSY above about 600 ms of queued cycles and accept writes again below about 500 ms
+  - RP2040 (Pico W), not increased: keep 1024 byte payloads, 4096 ring entries, an 8 segment TCP receive window and BUSY above about 160 ms with writes accepted again below about 120 ms
+  - print an NSD stats line once per second in debug builds
+* Fix a parallel build race on the PIO headers
+  - generate the PIO headers of each firmware target into its own `pio/<target>/` build directory, targets no longer rewrite a shared header while another one compiles
+* Add clone chip SID type commands and the `US_FEATURE_CLONE` feature bit
+  - add config commands `CLONE_SET_SIDTYPE` (0x5C), `CLONE_SYNC` (0x5D) and `CLONE_CAPS` (0x5E) with their `CloneStatus`, `ClonePersist` and `CloneCapsFlags` values in `usbsid_protocol.h`, socket and SID numbers are 1 based on the wire
+  - set US_FEATURES bit 0x02 in every build
+  - support SIDKick-pico, ARMSID, ARM2SID, FPGASID, PDsid, BackSID and SIDEmu
+  - change a SID type on a configured and probed clone chip only, verify its chip readback and update board config afterwards
+  - push board SID types to clone chips with `CLONE_SYNC`, run a chip save for chips with an explicit save and save the board config
+  - report a failed chip save or board config save of `CLONE_SYNC` in each SID byte of that socket that answered OK, absent SIDs keep their status
+  - read the capabilities of a SID with `CLONE_CAPS` without bus access
+  - answer busy while a configuration awaits confirmation, a heavy bus operation or a SID test runs, SIDs are in reset or paused, or the onboard player or emulator runs
+  - document these commands in the firmware manual
+* Add an FMOpl variant mask and the SIDKick-pico Ultimate64 flag to `CLONE_CAPS`
+  - report the FMOpl variants in reply byte 7
+  - set flag `0x80` for a SIDKick-pico with Ultimate64 firmware, leave FMOpl out of the SID type mask and report byte 7 as 0, its firmware line comes from that socket's last version read
+* Allow two SIDs per socket for a SIDKick-pico with Ultimate64 firmware
+  - turn dualsid on during auto detection for both SIDKick-pico firmware lines
+  - ask for confirmation once on PCB v1.5 with socket change detection enabled when such a socket is saved with dualsid off
+  - take `6581` and `8580` (DigiBoost included) for SID 2 at A5 of the socket and refuse FMOpl
+* Set the SID 2 IO pin of a SIDKick-pico with regular firmware to A5
+  - set config byte 10 to A5 with each SID type change and with a chip save of `CLONE_SYNC` when the socket has dualsid on, a freshly flashed chip holds CS and its SID 2 never answered
+  - restore this byte together with its type byte when a readback fails
+  - leave this byte alone on Ultimate64 firmware, it holds the SID 2 volume there
+* Refuse board FMOpl on the first SID of a SIDKick-pico socket
+  - refuse it in `SET_CONFIG` SID 1 type and `BOARD_FMOPL`, log the refusal and keep its config, replies do not change
+  - skip the detection FMOpl probe on that SID
+* Drop board FMOpl on the first SID of a socket that becomes a SIDKick-pico
+  - set SID 1 to `Unknown` with a log warning after a chip type command or chip detection and at apply of a saved config
+  - leave SID 2 as is and save nothing
+* Recompute the SID addresses on a socket enable or dualsid change through `SET_CONFIG`
+  - keep the FMOpl SID number in sync, a disabled socket or dualsid off sets freed SID types to `N/A`
+  - set an `N/A` SID that regains an address to `Unknown`, a re-enabled socket or dualsid keeps a valid config
+* Add clone chip options to `cfg_usbsid`
+  - add `--clone-caps`, `--clone-set-type` and `--clone-sync` for the firmware clone commands
+  - add `--clone-keys`, `--clone-get` and `--clone-set` for the settings of PDsid, ARMSID, ARM2SID, SIDEmu, SIDKick-pico (regular and Ultimate64 firmware), FPGASID (live values) and BackSID, type keys go through `CLONE_SET_SIDTYPE`
+  - read the ARM2SID emulation mode, FM frequency reference, down-mix, pin connection and address map, all read only
+  - add modifiers `--clone-dry-run` to print a sequence without sending it and `--clone-chip` to name the chip, a dry run with `--clone-chip` needs no board
+  - check the feature bit, capabilities, socket config, configuration confirmation and chip identity before raw register access, wait at most 500 ms for each raw read
+  - add a clone help page, `-h` shows the help section and `-h all` shows every section
+  - add a `CFG_CLONE_TESTS` CMake option with the `cfg_clone_test` test target
+* Change the `cfg_usbsid` exit codes
+  - exit with 0 for done or help, 1 for a board or transport failure and 2 for a usage error or a refused command, the first failure sets it
+  - refuse an option with a missing value, which crashed the tool
+  - report unknown options with exit code 2
+* Fix the FMOpl write of `cfg_usbsid`
+  - send the FMOpl SID number derived from imported socket SID types on a config import, which cleared this assignment before
+  - warn and exit with code 2 on an import with FMOpl enabled and no SID that can hold it, no FMOpl command is sent
+  - send `-fm 1` after other `-w` settings with a SID number from the board config, warn and exit with code 2 when no SID can hold FMOpl, `-fm 0` clears FMOpl
+* Stop a SIDKick-pico clock update from writing the FM volume on Ultimate64 firmware
+* Stop `cfg_usbsid -skpico -w` forcing panning, balance, digi detect and, on Ultimate64 firmware, the FM volume
+  - keep register read turned on and reset an out of range clock speed to PAL
+* Fix crashes and wrong config fields in `cfg_usbsid`
+  - use a matching socket struct type for `-sock` options, the old type read and changed wrong fields of a config copy
+  - stop an out of bounds loop in `-command fe`, which wrote and printed past its 63 byte buffer
+  - warn about an unknown ini value, which crashed the config import
+  - check every line of an ini file before any send, an unknown value, a clock rate outside the firmware list, a bad RGBLED number, a parse error or FMOpl enabled without a usable SID sends nothing to a board and exits with code 2
+  - accept the NTSC2 clock rate 1022730 on an ini import and with `-w -c 4`, an unsupported clock index was sent for it before
+  - check the value count of `-command` before any read, missing values send nothing and exit with code 2
+  - accept only 1 or 2 as `-sock` value
+  - add SIDEmu to `-chip` help, the README and a chip type comment of exported ini files
+  - update example ini files to the current layout
+  - stop `-w -c N -l 0` from locking the clock rate and refuse a negative `-l` value
+  - refuse `-command` with more than 64 values, command byte included, with exit code 2 and without sending the frame
+  - refuse `-config` with more than 62 values with exit code 2 and without sending the frame, longer input wrote past its 64 byte buffer
+  - stop `-import` and `-export` from reading before the start of file names shorter than 4 characters
+  - bound the SIDKick-pico version print to its 32 byte buffer
+* Comment out unused clone chip config in the web config tool
+* Fix the firmware config check resetting a saved NTSC2 clock rate (1022730) to its default and rebooting
+* Keep the SID types read during a preset change with preset auto detection in RAM only
+  - apply detected `6581`, `8580` and `FMOpl` types to clone sockets whose detected chip matches the configured chip, chip type, enable and dualsid stay as configured and `MOS` and `Unknown` sockets keep their SID types
+  - warn when a detected chip differs from the configured clone chip
+  - save a preset with the SID type saved in flash for each active clone slot with a matching saved chip type and a saved `6581`, `8580` or `FMOpl` type, save every other slot with its live type and restore detected types in RAM afterwards
+* Ask for confirmation on every SID type change of a `MOS` or `Unknown` socket found by socket change detection (PCB v1.5)
+  - include changes to and from `Unknown`, `N/A` and `FMOpl`, either a configured or a detected chip type counts
+  - apply SID type changes on a clone socket without confirmation and log them
+  - log SID types per socket with a detected change and fix the SocketTwo chip line showing SocketOne results
+* Ask a clone chip for its SID type before the waveform test
+  - read this type from PDsid, ARMSID, ARM2SID, SIDEmu and SID 1 of a SIDKick-pico with a new `detect_sidtype_by_chip()`
+  - give `detect_sidtype_at()` a SID index argument and use this order in auto detection and `DETECT_SIDS`: chip answer, waveform test, reflex test for ARMSID and BackSID, `FMOpl` check for SIDKick-pico and ARM2SID
+  - fix the reflex test replacing a waveform result on every BackSID
+* Fix the ARMSID configuration read sending `F` (0x46) instead of 0x49 to `$1e` for type, voltage and filter queries
+* Leave PDsid config mode after chip detection, SID type read and SID type set, wait 4 cycles instead of 33 ms between config writes of the read and set
+* Fix a SIDEmu ID read writing past the end of its buffer, store at most 16 characters
+* Send SIDEmu SID type changes of `set_sidemu_sidtype()` through the clone chip checks
+  - take `0` for `6581` and `1` for `8580` and refuse other values, the old code wrote a value as a command to offset `$ff`
+  - change a configured and probed SIDEmu only, verify its readback and update the board config in RAM
+  - refuse while the board is busy
+* Fix the LED not blinking on `pico_w` and `pico2_w` builds without network support while a configuration awaits confirmation (PCB v1.5), restore its state afterwards
 * Add SID SYNTH as second embedded C64 Midi application
   - add SID SYNTH by LukHash as second embedded C64 Midi application next to Cynthcart, selected with the new persisted `Midi.emulator_app` config item (0 Cynthcart, 1 SID SYNTH), the item shares its byte with `Midi.enabled` and older saved configs read 0
   - add the `C64App` enum and `embedded_c64app_str()` in `usbsid_constants`
@@ -43,9 +150,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - add a "Remapping CCs" section with the function ids, the refusal rules, unassigning, the SysEx 0x2C-0x2F frames and the flash save behavior
   - add the CC map SysEx commands to the SysEx command table
   - describe that downgrading to firmware without the CC map and upgrading again can leave a stale map in flash
-  - update the CC numbers of the embedded application enable, disable and reset to 117-119 in the MIDI and Cynthcart manuals
+  - update embedded application enable, disable and reset CC numbers to 117-119 in the MIDI and Embedded C64 Midi Applications manuals
   - update the default CC numbers that changed in the MIDI 1.0 conform renumbering
-  - regenerate the MIDI and Cynthcart manual PDFs from the updated sources
+  - regenerate the MIDI and Embedded C64 Midi Applications manual PDFs from updated sources
 * Update the MIDI examples to the renumbered default CCs
   - use the new default CC numbers in the Strudel and TidalCycles examples, for example `CC_FMEN` is CC 31 and the embedded application CCs are 117-119
   - update the VMPK instrument definition and extra controllers file to the new numbers
@@ -57,11 +164,11 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
     - `CommandBytes`, `ConfigSubCommands`, `ConfigIOBytes`
     - `EmulatorCommands`, `EmulatorUploadTypes`
     - `CloneChipIOBytes`, `SetConfigTypes`
-    - the `USBNET_IP_MODE_*` ids as `USFeatures`
+    - the `USBNET_IP_MODE_*` ids as `NetModes`
   - move the `ChipType` enum typedef from `usbsid_constants.h`
-  - move the `US_FEATURE_*` bit names as `NetModes` from `USBSID.h`
+  - move the `US_FEATURE_*` bit names as `USFeatures` from `USBSID.h`
   - move `CONFIG_BUFFER_SIZE` from `usbsid_defs.h`
-  - mvoe `SOCKET_BUFFER_SIZE`, `UPLOAD_PACKET_SIZE` and `UPLOAD_PAYLOAD_SIZE` from `USBSID.h`
+  - move `SOCKET_BUFFER_SIZE`, `UPLOAD_PACKET_SIZE` and `UPLOAD_PAYLOAD_SIZE` from `USBSID.h`
   - move config indexes as `ReadConfigOffsets` from `USBSIDInterface.h`
   - remove the duplicated enums from the source headers
   - keep `TEST_FN` and `TEST_FN2` firmware-only in `config.h`
