@@ -131,6 +131,10 @@
 !examples/midi/tools/*.txt
 !examples/midi/vmpk/uspico.ins
 !examples/midi/vmpk/vpmk.extra_controllers.conf
+!examples/config-tool/cfg_clone*.c
+!examples/config-tool/cfg_clone*.h
+!examples/config-tool/tests
+!examples/config-tool/tests/*.c
 
 # Ignore txt files unless specified (at the end so it's always ignored)
 *.txt
