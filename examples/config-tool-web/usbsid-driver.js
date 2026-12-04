@@ -216,7 +216,7 @@ const SERIAL_REPLY = {
   0x57: { len: 1 },
   0x5A: { len: 64, timeout: 500 },
   0x5B: (a) => (a !== 1 ? { len: 64, timeout: 4500 } : { len: 0 }),
-  0x70: { len: 2 },
+  0x70: { len: 4 },
   0x7A: { len: 64 },
   0x7B: { len: 5 },
   0x7F: { len: 13 },
