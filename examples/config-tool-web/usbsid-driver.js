@@ -155,10 +155,11 @@ const SET_AUDIO       = 0x89;
 const LOCK_AUDIO      = 0x90;
 const GET_AUDIO       = 0x91;
 
-const FPGASID         = 0xA0;
-const SKPICO          = 0xA1;
-const ARMSID          = 0xA2;
-const PDSID           = 0xA3;
+/* Clone chip config is unused, kept for later. */
+// const FPGASID         = 0xA0;
+// const SKPICO          = 0xA1;
+// const ARMSID          = 0xA2;
+// const PDSID           = 0xA3;
 
 const UPLOAD_SID_START = 0xD0;
 const UPLOAD_SID_DATA  = 0xD1;
@@ -1025,11 +1026,11 @@ class USBSIDDevice {
     await this.configCmd(SET_RX_RING, val & 1);
   }
 
-  /* Clone config commands */
-  async configFPGASID(b2, b3, b4) { await this.configCmd(FPGASID, b2, b3, b4); }
-  async configSKPico(b2, b3, b4)  { await this.configCmd(SKPICO, b2, b3, b4); }
-  async configARMSID(b2, b3, b4)  { await this.configCmd(ARMSID, b2, b3, b4); }
-  async configPDSID()             { await this.configCmd(PDSID); }
+  /* Clone chip config is unused, kept for later. */
+  // async configFPGASID(b2, b3, b4) { await this.configCmd(FPGASID, b2, b3, b4); }
+  // async configSKPico(b2, b3, b4)  { await this.configCmd(SKPICO, b2, b3, b4); }
+  // async configARMSID(b2, b3, b4)  { await this.configCmd(ARMSID, b2, b3, b4); }
+  // async configPDSID()             { await this.configCmd(PDSID); }
 
   /* v1.5+ board features */
 

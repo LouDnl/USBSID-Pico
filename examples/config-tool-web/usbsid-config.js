@@ -12,7 +12,8 @@ const VA_ONOFF      = ['Off', 'On'];
 const VA_MONOSTEREO = ['Mono', 'Stereo'];
 const VA_CHIPTYPES  = ['MOS', 'Unknown', 'SKPico', 'ARMSID', 'ARM2SID', 'FPGASID', 'RedipSID', 'PDSID', 'BackSID', 'SIDEmu'];
 const VA_SIDTYPES   = ['Unknown', 'N/A', 'MOS8580', 'MOS6581', 'FMopl'];
-const VA_CLONETYPES = ['Disabled', 'Other', 'SKPico', 'ARMSID', 'FPGASID', 'RedipSID'];
+/* Clone chip config is unused, kept for later. */
+// const VA_CLONETYPES = ['Disabled', 'Other', 'SKPico', 'ARMSID', 'FPGASID', 'RedipSID'];
 const VA_RGBSIDNO   = ['Off', '1', '2', '3', '4'];
 const VA_CLOCKS     = ['1000000 (Default)', '985248 (PAL)', '1022727 (NTSC)', '1023440 (Drean)', '1022730 (NTSC2)'];
 
