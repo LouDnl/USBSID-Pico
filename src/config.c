@@ -1280,9 +1280,11 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       net_wifi_set_hostname(net_cfg.hostname);
       net_wifi_apply_nsd_config(&net_cfg);
       /* net_wifi_start() is one-way, one-shot power-on (no teardown yet) -
-       * toggling WIFI_ENABLE back off after this does not power it down. */
+       * toggling WIFI_ENABLE back off after this does not power it down.
+       * Started radio: rejoin on changed credentials, renew on hostname */
       if (net_cfg.flags.wifi_enabled) {
         net_wifi_start();
+        net_wifi_apply_station();
       }
       break;
     case WIFI_FORGET:
@@ -1290,6 +1292,7 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       default_net_config(&net_cfg);
       save_net_config(&net_cfg);
       net_wifi_set_credentials("", "");
+      net_wifi_apply_station(); /* Started radio leaves AP */
       break;
     case BT_NSD_ENABLE:
       usCFG("BT_NSD_ENABLE: %u\n", buffer[1]);

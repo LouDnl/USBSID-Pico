@@ -40,6 +40,7 @@
 #include "lwip/udp.h"
 #include "lwip/pbuf.h"
 #include "lwip/ip4_addr.h"
+#include "lwip/dhcp.h"
 #if NSD_DEBUG_STATS
 #include "lwip/stats.h"
 #include "lwip/memp.h"
@@ -430,6 +431,15 @@ void net_wifi_apply_nsd_config(const struct NetConfig *cfg)
 
 static bool wifi_started = false;
 
+/* Station settings change tracking, core 0 only. Dirty: value differs
+ * from what last join (or DHCP renew) used. Pending: work for
+ * net_wifi_update(), set by net_wifi_apply_station() */
+static bool wifi_creds_dirty = false;
+static bool wifi_host_dirty = false;
+static bool wifi_rejoin_pending = false;
+static bool wifi_renew_pending = false;
+#define WIFI_REJOIN_SETTLE_MS 1000 /* Leave to join gap, lets disassoc events drain */
+
 /**
  * @brief Finish net bring-up after net_bluetooth.c's setup_bluetooth() has
  *        already brought up cyw43 itself
@@ -469,6 +479,8 @@ void net_wifi_start(void)
 {
   if (wifi_started) return;
   wifi_started = true;
+  wifi_creds_dirty = false; /* First join uses current settings */
+  wifi_host_dirty = false;
 
   cyw43_arch_enable_sta_mode();
   /* Same defensive resync as net_wifi_init(): powering the radio does
@@ -496,6 +508,53 @@ static void wifi_connect_fail(const char *why, int code)
   usWFI("WiFi connect failed (%s, %d), retrying in %ums\n", why, code, WIFI_RECONNECT_BACKOFF_MS);
   wifi_state = WSTATE_DOWN;
   next_connect_attempt_ms = time_us_64() / 1000 + WIFI_RECONNECT_BACKOFF_MS;
+}
+
+/**
+ * @brief Leave AP and arm a join with current credentials, core 0 only
+ *
+ * Order matters: TCP NSD client first (address release would abort its
+ * pcb behind nsd.c), DHCP release second (frees lease, clears stale
+ * address), then disassoc. Forced link down keeps link status off a stale
+ * UP, DHCP restarts and waits in INIT for following link up. Listener and
+ * discovery pcbs bind IP_ANY and stay open. Empty SSID: leave only.
+ */
+static void wifi_rejoin(void)
+{
+  struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+  usWFI("WiFi credentials changed, leaving AP\n");
+  nsd_tcp_client_drop();
+  cyw43_arch_lwip_begin();
+  dhcp_release_and_stop(n);
+  cyw43_arch_lwip_end();
+  int err = cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+  if (err) usWFI("cyw43_wifi_leave returned %d\n", err);
+  cyw43_arch_lwip_begin();
+  netif_set_link_down(n);
+  dhcp_start(n);
+  cyw43_arch_lwip_end();
+  wifi_state = WSTATE_DOWN;
+  connect_last_status = -1;
+  next_connect_attempt_ms = time_us_64() / 1000 + WIFI_REJOIN_SETTLE_MS;
+}
+
+/**
+ * @brief Send changed hostname with a DHCP renew, core 0 only
+ *
+ * Bound lease only, link and NSD session stay up. Router side name
+ * update depends on router.
+ */
+static void wifi_renew_hostname(void)
+{
+  struct netif *n = &cyw43_state.netif[CYW43_ITF_STA];
+  if (wifi_state != WSTATE_CONNECTED) return; /* Following join sends it */
+  cyw43_arch_lwip_begin();
+  if (dhcp_supplied_address(n)) {
+    err_t err = dhcp_renew(n);
+    usWFI("hostname changed, DHCP renew (%d)\n", err);
+    (void)err;
+  }
+  cyw43_arch_lwip_end();
 }
 
 #if NSD_DEBUG_STATS
@@ -700,6 +759,15 @@ void net_wifi_update(void)
 {
   nsd_tcp_listen_service();
   if (!wifi_started) return;   /* Radio never powered - see net_wifi_start() */
+  /* Before SSID check: WIFI_FORGET leaves AP with an empty SSID */
+  if (wifi_rejoin_pending) {
+    wifi_rejoin_pending = false;
+    wifi_renew_pending = false;
+    wifi_rejoin();
+  } else if (wifi_renew_pending) {
+    wifi_renew_pending = false;
+    wifi_renew_hostname();
+  }
   if (wifi_ssid[0] == '\0') return; /* Not configured yet */
 
   switch (wifi_state) {
@@ -726,6 +794,8 @@ void net_wifi_update(void)
         /* Only case where a reissue is safe - see the function comment. */
         int err = cyw43_arch_wifi_connect_async(wifi_ssid, wifi_psk, wifi_auth());
         if (err) { wifi_connect_fail("rejoin", err); break; }
+        wifi_creds_dirty = false;
+        wifi_host_dirty = false;
         status = CYW43_LINK_JOIN;
       }
 
@@ -767,6 +837,8 @@ void net_wifi_update(void)
         if (err) {
           wifi_connect_fail("join", err);
         } else {
+          wifi_creds_dirty = false;
+          wifi_host_dirty = false;
           wifi_state = WSTATE_CONNECTING;
           connect_last_status = -1;
           connect_deadline_ms = time_us_64() / 1000 + WIFI_CONNECT_TIMEOUT_MS;
@@ -839,15 +911,46 @@ bool net_wifi_get_rssi(int8_t *out)
 
 void net_wifi_set_credentials(const char *ssid, const char *psk)
 {
-  strncpy(wifi_ssid, ssid ? ssid : "", sizeof(wifi_ssid) - 1);
+  if (!ssid) ssid = "";
+  if (!psk) psk = "";
+  /* Same length cap as stored copy: an equal truncated value is no change */
+  if (strncmp(wifi_ssid, ssid, sizeof(wifi_ssid) - 1) != 0
+      || strncmp(wifi_psk, psk, sizeof(wifi_psk) - 1) != 0) {
+    wifi_creds_dirty = true;
+  }
+  strncpy(wifi_ssid, ssid, sizeof(wifi_ssid) - 1);
   wifi_ssid[sizeof(wifi_ssid) - 1] = '\0';
-  strncpy(wifi_psk, psk ? psk : "", sizeof(wifi_psk) - 1);
+  strncpy(wifi_psk, psk, sizeof(wifi_psk) - 1);
   wifi_psk[sizeof(wifi_psk) - 1] = '\0';
+}
+
+/**
+ * @brief: Push changed station settings to a started radio, core 0 only
+ *
+ * Changed SSID or PSK: leave AP, join again with new credentials (empty
+ * SSID: leave only). Changed hostname alone: DHCP renew carries it, link
+ * stays up. Unchanged settings or radio off: no-op. Work runs from
+ * net_wifi_update(), not from caller context.
+ */
+void net_wifi_apply_station(void)
+{
+  if (!wifi_started) return;
+  if (wifi_creds_dirty) {
+    wifi_creds_dirty = false;
+    wifi_host_dirty = false; /* Join DHCP carries hostname */
+    wifi_rejoin_pending = true;
+  } else if (wifi_host_dirty) {
+    wifi_host_dirty = false;
+    wifi_renew_pending = true;
+  }
 }
 
 void net_wifi_set_hostname(const char *hostname)
 {
   if (!hostname || !hostname[0]) return;
+  if (strncmp(wifi_hostname, hostname, sizeof(wifi_hostname) - 1) != 0) {
+    wifi_host_dirty = true;
+  }
   strncpy(wifi_hostname, hostname, sizeof(wifi_hostname) - 1);
   wifi_hostname[sizeof(wifi_hostname) - 1] = '\0';
   if (netif_default) netif_set_hostname(netif_default, wifi_hostname);

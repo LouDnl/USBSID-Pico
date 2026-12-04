@@ -98,6 +98,12 @@ bool net_wifi_get_rssi(int8_t *out);
 void net_wifi_set_credentials(const char *ssid, const char *psk);
 void net_wifi_set_hostname(const char *hostname);
 
+/* After net_wifi_set_credentials()/_set_hostname() on a started radio:
+ * changed SSID or PSK leaves AP and joins again (empty SSID: leave only),
+ * changed hostname alone gets a DHCP renew. Unchanged: no-op. Deferred to
+ * net_wifi_update(). Core 0 only */
+void net_wifi_apply_station(void);
+
 #ifdef __cplusplus
   }
 #endif
