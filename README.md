@@ -88,9 +88,9 @@ Checkout the [Configtool manual](doc/USBSID-Configtool-manual.adoc) or [PDF](doc
 USBSID-Pico supports various ways of playing SID files.
 
 #### Webbased SID players 
-_Chrome webbrowser only_  
+_Chrome based webbrowser, Firefox works with ASID and Web Serial_  
 - Out-of-the box playing is supported by using [Deepsid by Chordian](https://deepsid.chordian.net)  
-  by selecting `WebUSB (Hermit)` as player in the pulldown menu or  
+  by selecting `USBSID-Player` as player in the pulldown menu with `WebUSB (USBSID-Pico)` or `Web Serial (USBSID-Pico)` as its mode, or  
   by selecting `ASID (MIDI)` as player in the pulldown menu.
 - Out-of-the box playing is also supported by using [C64jukebox by Kenchis](https://haendel.ddns.net:8443/static/c64jukebox.vue), note that this is still in BETA.  
 
@@ -235,7 +235,8 @@ Downloads are available in the [releases](https://github.com/LouDnl/USBSID-Confi
 Make sure you read the [Firmware manual](doc/USBSID-Pico-firmware-manual.adoc) for more information on how to set up your board!  
 
 #### Testing your board
-You can test your board with WebUSB and ASID here on the same site as the web configuration tool here: [USBSID web configuration tool](https://usbsid.loudai.nl/?player=webusb) (requires a Chrome based browser).  
+You can test your board with WebUSB and ASID here on the same site as the web configuration tool here: [USBSID web configuration tool](https://usbsid.loudai.nl/) (requires a Chrome based browser, Firefox 151 and up works with Web Serial).  
+It opens on its `Player` tab in software playback mode, select a board `Mode` before connecting.  
 
 ### Firmware features
 The firmware is still in development so features might change, be added or removed.
@@ -282,7 +283,7 @@ The firmware is still in development so features might change, be added or remov
 - Socket voltage control
 
 ### Building
-You can build the firmware using the Pico SDK 2.1.1 and the included TinyUSB. Be sure to clone the SDK with `--recurse-submodules`.  
+You can build the firmware using the Pico SDK 2.2.0 and the included TinyUSB. Be sure to clone the SDK with `--recurse-submodules`.  
 After download run `cd pico-sdk/lib/tinyusb` and then `python3 tools/get_deps.py PICO_PLATFORM` where PICO_PLATFORM is either rp2040 or rp2350 depending on the board you are using.
 
 
