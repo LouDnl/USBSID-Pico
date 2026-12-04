@@ -560,6 +560,11 @@ void net_wifi_update(void)
          * before the join has no effect, the join resets PM state. */
         int pm_err = cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
         usWFI("cyw43_wifi_pm(CYW43_NONE_PM) returned %d\n", pm_err);
+        int8_t rssi_dbm = 0;
+        bool rssi_ok = net_wifi_get_rssi(&rssi_dbm);
+        usWFI("WiFi RSSI %d dBm (%s)\n", rssi_dbm, rssi_ok ? "valid" : "n/a");
+        (void)rssi_dbm;
+        (void)rssi_ok;
       } else if (status == CYW43_LINK_BADAUTH) {
         wifi_connect_fail("bad auth", status);
       } else if (status == CYW43_LINK_FAIL) {
@@ -624,6 +629,29 @@ void net_wifi_get_ip4(uint8_t out[4])
   out[1] = ip4_addr2(ip);
   out[2] = ip4_addr3(ip);
   out[3] = ip4_addr4(ip);
+}
+
+/**
+ * @brief: Read station RSSI from the CYW43 chip
+ *
+ * Issues a blocking CYW43 ioctl on the calling core, same context as
+ * cyw43_arch_poll(). Skipped during a bus heavy operation, see bus.h.
+ *
+ * @param int8_t *out receives RSSI in dBm clamped to int8_t, 0 on failure
+ * @return bool true when connected and the ioctl succeeded. Core 0 only
+ */
+bool net_wifi_get_rssi(int8_t *out)
+{
+  if (!out) return false;
+  *out = 0;
+  if (net_wifi_state_code() != NET_WIFI_CODE_CONNECTED) return false;
+  if (bus_heavy_op_active()) return false;
+  int32_t rssi32 = 0;
+  if (cyw43_wifi_get_rssi(&cyw43_state, &rssi32) != 0) return false;
+  if (rssi32 < INT8_MIN) rssi32 = INT8_MIN;
+  if (rssi32 > INT8_MAX) rssi32 = INT8_MAX;
+  *out = (int8_t)rssi32;
+  return true;
 }
 
 void net_wifi_set_credentials(const char *ssid, const char *psk)

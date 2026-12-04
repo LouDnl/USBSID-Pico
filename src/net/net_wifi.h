@@ -84,6 +84,15 @@ uint8_t net_wifi_state_code(void);
  * All zero unless NET_WIFI_CODE_CONNECTED. Core 0 only */
 void net_wifi_get_ip4(uint8_t out[4]);
 
+/**
+ * @brief: Read the station RSSI in dBm, clamped to int8_t
+ *
+ * @param int8_t *out receives the RSSI, 0 on failure
+ * @return bool true only when NET_WIFI_CODE_CONNECTED and the CYW43 ioctl
+ *         succeeds. Blocking ioctl, core 0 only
+ */
+bool net_wifi_get_rssi(int8_t *out);
+
 /* Seams for flash-persisted credentials. Harmless no-ops/defaults until
  * NetConfig fills them in. */
 void net_wifi_set_credentials(const char *ssid, const char *psk);

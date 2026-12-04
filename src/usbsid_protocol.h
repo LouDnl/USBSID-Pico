@@ -230,7 +230,7 @@ enum ConfigSubCommands
   /* Network SID Device provisioning (WiFi/Bluetooth, USB net subset).
    * Handled on builds with network support only. WIFI_STATUS and
    * WIFI_READ_IP reply on every build, 0xFF state bytes without network. */
-  WIFI_STATUS         = 0x70,  /* Returns {link_up, session_active} */
+  WIFI_STATUS         = 0x70,  /* Returns {link_up, session_active, rssi_valid, rssi}: rssi_valid 1 = rssi in dBm as int8_t, 0 = n/a, 0xFF = no network build */
   WIFI_SET_SSID       = 0x71,  /* Byte 2    = length, bytes 3 and up    = SSID bytes */
   WIFI_SET_PSK        = 0x72,  /* Byte 2    = length, bytes 3 and up    = PSK bytes, write-only */
   WIFI_SET_HOSTNAME   = 0x73,  /* Byte 2    = length, bytes 3 and up    = hostname bytes */

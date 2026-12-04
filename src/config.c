@@ -1176,22 +1176,29 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       emulator_command(EMULATOR_RESTART, usbsid_config.Midi.emulator_app);
       #endif
       break;
-    case WIFI_STATUS: /* Not available on non _w, always returns 0xFF 0xFF */
+    case WIFI_STATUS: /* Not available on non _w, returns 0xFF 0xFF 0xFF 0x00 */
       usCFG("WIFI_STATUS\n");
       memset(write_buffer_p, 0, 64);
 #if defined(USE_NET)
       write_buffer_p[0] = (uint8_t)net_wifi_is_connected();
+      {
+        int8_t rssi = 0;
+        write_buffer_p[2] = (uint8_t)net_wifi_get_rssi(&rssi); /* 1 valid, 0 not available */
+        write_buffer_p[3] = (uint8_t)rssi; /* dBm, two's complement */
+      }
 #elif defined(USE_USB_NET)
       write_buffer_p[0] = (uint8_t)(net_usb_link_state() == NET_USB_CODE_CONNECTED);
+      write_buffer_p[2] = 0; /* No RSSI over USB NCM */
 #else
       write_buffer_p[0] = 0xFF; /* Not built with WiFi/Bluetooth support */
+      write_buffer_p[2] = 0xFF; /* No RSSI without network support */
 #endif /* USE_NET */
 #ifdef USE_NSD
       write_buffer_p[1] = (uint8_t)nsd_session_is_active();
 #else
       write_buffer_p[1] = 0xFF;
 #endif /* USE_NSD */
-      write_back_data(2);
+      write_back_data(4);
       break;
     case WIFI_READ_IP: /* Replies on every build, 0xFF state on non _w */
       usCFG("WIFI_READ_IP\n");
