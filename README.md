@@ -98,7 +98,7 @@ _Chrome based webbrowser, Firefox works with ASID and Web Serial_
 | Acid64 Pro | VSID(Vice) | (lib)sidplayfp | Phosphor |  
 |:-:|:-:|:-:|:-:|  
 | [<img src="images/acid64.png" width="100em">](https://acid64.com/) | [<img src="images/vice.svg" width="100em">](https://sourceforge.net/projects/vice-emu/) | [<img src="images/libsidplayfp.png" width="100em">](https://github.com/libsidplayfp/) | [<img src="images/phosphor.png" width="100em">](https://github.com/sandlbn/Phosphor) |  
-| version [4.4.0](https://acid64.com/download)<br>(Windows only) | version [3.10.0](https://github.com/VICE-Team/svn-mirror/releases/tag/3.10.0) | player [2.16](https://github.com/libsidplayfp/libsidplayfp/releases/tag/v2.16.0rc)<br>lib [2.16](https://github.com/libsidplayfp/sidplayfp/releases/tag/v2.16.0rc) | [any version](https://github.com/sandlbn/Phosphor/releases) |  
+| version [4.4.0](https://acid64.com/download)<br>(Windows only) | version [3.10.0](https://github.com/VICE-Team/svn-mirror/releases/tag/3.10.0) | player [2.16](https://github.com/libsidplayfp/sidplayfp/releases/tag/v2.16.0rc)<br>lib [2.16](https://github.com/libsidplayfp/libsidplayfp/releases/tag/v2.16.0rc) | [any version](https://github.com/sandlbn/Phosphor/releases) |  
 | up to 3 SIDs | up to 3 SIDs | up to 3 SIDs | up to 4 SIDs |  
 
 Other:
@@ -235,7 +235,7 @@ Downloads are available in the [releases](https://github.com/LouDnl/USBSID-Confi
 Make sure you read the [Firmware manual](doc/USBSID-Pico-firmware-manual.adoc) for more information on how to set up your board!  
 
 #### Testing your board
-You can test your board with WebUSB and ASID here on the same site as the web configuration tool here: [USBSID web configuration tool](https://usbsid.loudai.nl/) (requires a Chrome based browser, Firefox 151 and up works with Web Serial).  
+You can test your board with WebUSB and ASID on the same site as its web configuration tool: [USBSID web configuration tool](https://usbsid.loudai.nl/) (requires a Chrome based browser, Firefox 151 and up works with Web Serial).  
 It opens on its `Player` tab in software playback mode, select a board `Mode` before connecting.  
 
 ### Firmware features
@@ -283,7 +283,7 @@ The firmware is still in development so features might change, be added or remov
 - Socket voltage control
 
 ### Building
-You can build the firmware using the Pico SDK 2.2.0 and the included TinyUSB. Be sure to clone the SDK with `--recurse-submodules`.  
+You can build this firmware using Pico SDK 2.2.0 and its included TinyUSB. Be sure to clone the SDK with `--recurse-submodules`.  
 After download run `cd pico-sdk/lib/tinyusb` and then `python3 tools/get_deps.py PICO_PLATFORM` where PICO_PLATFORM is either rp2040 or rp2350 depending on the board you are using.
 
 
