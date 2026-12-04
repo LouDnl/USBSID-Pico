@@ -126,7 +126,7 @@ void read_fpgasid_configuration(uint8_t base_address)
   cpld = cycled_read_operation((0x02 + base_address), 4);  /* Read clpd revision */
   fpga = cycled_read_operation((0x03 + base_address), 4);  /* Read fpga revision */
   pca  = cycled_read_operation((0x0D + base_address), 4);  /* Read pca revision */
-  select_pins  = cycled_read_operation((0x0D + base_address), 4);  /* Read select pins */
+  select_pins  = cycled_read_operation((0x0E + base_address), 4);  /* Read select pins */
   for (int i = 0; i < 8; i++) {
     unique_id[i] = cycled_read_operation(((0x04 + base_address) + i), 4);  /* Read unique identifier */
   }
@@ -147,6 +147,7 @@ void read_fpgasid_configuration(uint8_t base_address)
   for (int i = 0; i < 3; i++) {
     sid_two_b[i] = cycled_read_operation(((0x18 + base_address) + i), 4);  /* Read SID2 B config */
   }
+  frequency = 0.0f; /* Reset sum, static keeps last call value */
   for (int i = 0; i < 10; i++) {
     frequency += cycled_read_operation((0x0C + base_address), 4);  /* Read Ø2 frequency */
   }
@@ -205,12 +206,12 @@ void read_fpgasid_configuration(uint8_t base_address)
     chip_config[11] = fltb;
     chip_config[12] = (uint8_t)((frequency_r&0xff00) >> 8);
     chip_config[13] = (uint8_t)(frequency_r&0xff);
-    int idx = 14;
-    memcpy(chip_config+idx, unique_id, 8);
-    memcpy(chip_config+(idx+=3), sid_one_a, 3);
-    memcpy(chip_config+(idx+=3), sid_two_a, 3);
-    memcpy(chip_config+(idx+=3), sid_one_b, 3);
-    memcpy(chip_config+(idx+=3), sid_two_b, 3);
+    /* 14-21 unique id, 22-33 SID slots, 34-61 zero, 62-63 set by caller */
+    memcpy(chip_config+14, unique_id, 8);
+    memcpy(chip_config+22, sid_one_a, 3);
+    memcpy(chip_config+25, sid_two_a, 3);
+    memcpy(chip_config+28, sid_one_b, 3);
+    memcpy(chip_config+31, sid_two_b, 3);
   }
 
   usNFO("\n");
