@@ -782,11 +782,16 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             case SOCKET_CHIPTYPE: /* chiptype */
               if (buffer[3] < CHIP_COUNT) {
                 usbsid_config.socketOne.chiptype = buffer[3];
+                fmopl_sid1_clear();        /* Drop FMOpl on a SIDKick-pico SID 1 */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               }
               break;
             case SOCKET_UNUSED:   /* UNUSED */
               break;
             case SOCKET_SID1TYPE: /* sid1.type */
+              if ((buffer[3] == SID_FMOPL) && fmopl_sid1_refused(&usbsid_config.socketOne, 1)) {
+                break;  /* Leave config untouched */
+              }
               if (buffer[3] < SID_COUNT) {
                 usbsid_config.socketOne.sid1.type = buffer[3];
                 apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
@@ -821,11 +826,16 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             case SOCKET_CHIPTYPE: /* chiptype */
               if (buffer[3] < CHIP_COUNT) {
                 usbsid_config.socketTwo.chiptype = buffer[3];
+                fmopl_sid1_clear();        /* Drop FMOpl on a SIDKick-pico SID 1 */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               }
               break;
             case SOCKET_UNUSED:   /* UNUSED */
               break;
             case SOCKET_SID1TYPE: /* sid1.type */
+              if ((buffer[3] == SID_FMOPL) && fmopl_sid1_refused(&usbsid_config.socketTwo, 2)) {
+                break;  /* Leave config untouched */
+              }
               if (buffer[3] < SID_COUNT) {
                 usbsid_config.socketTwo.sid1.type = buffer[3];
                 apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
@@ -1446,6 +1456,8 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       usCFG("DETECT_CLONES\n");
       usbsid_config.socketOne.chiptype = detect_chiptype_at(usbsid_config.socketOne.sid1.addr);
       usbsid_config.socketTwo.chiptype = detect_chiptype_at(usbsid_config.socketTwo.sid1.addr);
+      fmopl_sid1_clear();        /* Drop FMOpl on a SIDKick-pico SID 1 */
+      apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
       memset(write_buffer_p, 0 ,64);  /* Empty the write buffer pointer */
       read_config(&usbsid_config);  /* Read the config into the config buffer */
       memcpy(write_buffer_p, config_array, 64);  /* Copy the first 64 bytes from the buffer into the write buffer */
@@ -1965,6 +1977,9 @@ ConfigError apply_new_presetconfig(void)
     return err;
   }
 
+  /* Drop FMOpl on a SIDKick-pico SID 1 ~ before the runtime copies SID types */
+  fmopl_sid1_clear();
+
   /* Apply values to Runtime Configuration */
   RuntimeCFG new_cfg;
   apply_runtime_config(&usbsid_config, &new_cfg);
@@ -2008,6 +2023,9 @@ ConfigError apply_config(bool at_boot)
     usERR("  Validation failed: %s\n", config_error_str(err));
     socket_config_fallback();  /* Apply fallback configuration */
   }
+
+  /* Drop FMOpl on a SIDKick-pico SID 1 ~ before the runtime copies SID types */
+  fmopl_sid1_clear();
 
   /* Apply values to Runtime Configuration */
   RuntimeCFG new_cfg;

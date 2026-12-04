@@ -95,12 +95,49 @@ int verify_fmopl_sidno(void)
 }
 
 /**
+ * @brief Refuse board FMOpl on the first SID of a SIDKick-pico socket
+ * @note The chip runs FMOpl as its second SID only, board and chip must match
+ *
+ * @param const Socket *socket
+ * @param int socket_num 1 or 2, for logging
+ * @return bool true when refused, logs the refusal
+ */
+bool fmopl_sid1_refused(const Socket *socket, int socket_num)
+{
+  if ((socket == NULL) || (socket->chiptype != CHIP_SKPICO)) return false;
+  usERR("Socket %d: SIDKick-pico runs FMOpl on SID 2 only, FMOpl on SID 1 refused\n", socket_num);
+  return true;
+}
+
+/**
+ * @brief Drop FMOpl from the first SID of a SIDKick-pico socket
+ * @note Sets SID 1 to SID_UNKNOWN on both sockets, SID 2 untouched.
+ *       RAM only, saves nothing. Run apply_fmopl_config() afterwards.
+ *
+ * @return bool true when a FMOpl assignment was dropped
+ */
+bool fmopl_sid1_clear(void)
+{
+  Socket *socks[2] = { &usbsid_config.socketOne, &usbsid_config.socketTwo };
+  bool cleared = false;
+  for (int s = 0; s < 2; s++) {
+    if ((socks[s]->chiptype != CHIP_SKPICO) || (socks[s]->sid1.type != SID_FMOPL)) continue;
+    socks[s]->sid1.type = SID_UNKNOWN;
+    cleared = true;
+    usWRN("Socket %d: SIDKick-pico runs FMOpl on SID 2 only, FMOpl on SID 1 dropped\n", (s + 1));
+  }
+  return cleared;
+}
+
+/**
  * @brief Assign or clear the FMOpl SID type by SID number
  * @note The requested SID must have an address assigned, else the FMOpl type
- * would be reset to SID_NA by apply_sid_addresses() on the next apply
+ * would be reset to SID_NA by apply_sid_addresses() on a later apply.
+ * Refuses the first SID of a SIDKick-pico socket before any change.
  *
  * @param int sidno 1~4 the SID number to set as FMOpl, 0 to clear
- * @return bool true when applied, false when the SID number is not addressable
+ * @return bool true when applied, false when the SID number is not
+ *         addressable or refused
  */
 bool set_fmopl_sidno(int sidno)
 {
@@ -122,6 +159,11 @@ bool set_fmopl_sidno(int sidno)
     if (slot == -1) {
       usSOCK("FMOpl SID %d has no address assigned, not applied\n", sidno);
       return false;  /* Requested SID is not addressable, leave config untouched */
+    }
+    /* Slots 0 and 2 are the first SID of socket one and socket two */
+    const Socket *sock = ((slot < 2) ? &usbsid_config.socketOne : &usbsid_config.socketTwo);
+    if (((slot % 2) == 0) && fmopl_sid1_refused(sock, ((slot / 2) + 1))) {
+      return false;  /* Leave config untouched */
     }
   } else if (sidno != 0) {
     return false;  /* Out of range */

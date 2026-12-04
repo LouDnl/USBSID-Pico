@@ -43,6 +43,8 @@ void        socket_config_fallback(void);
 uint8_t     get_numsids(void);
 int         verify_fmopl_sidno(void);
 bool        set_fmopl_sidno(int sidno);
+bool        fmopl_sid1_refused(const Socket *socket, int socket_num);
+bool        fmopl_sid1_clear(void);
 void        apply_fmopl_config(RuntimeCFG *rt);
 void        apply_preset_wrapper(SocketPreset preset);
 void        flip_sockets(void);
