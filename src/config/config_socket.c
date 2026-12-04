@@ -242,6 +242,27 @@ void apply_sid_addresses(void)
 }
 
 /**
+ * @brief Mark re-addressed SID slots of enabled sockets as unknown
+ * @note Sets SID_NA to SID_UNKNOWN on every slot of an enabled socket that
+ *       holds an address, SID 2 only with dual SID. Run after
+ *       apply_sid_addresses() on a socket enable or dual SID change.
+ */
+void revive_readdressed_sids(void)
+{
+  Socket *socks[2] = { &usbsid_config.socketOne, &usbsid_config.socketTwo };
+  for (int s = 0; s < 2; s++) {
+    if (!socks[s]->enabled) continue;
+    if ((socks[s]->sid1.addr != 0xFF) && (socks[s]->sid1.type == SID_NA)) {
+      socks[s]->sid1.type = SID_UNKNOWN;
+    }
+    if (socks[s]->dualsid && (socks[s]->sid2.addr != 0xFF) && (socks[s]->sid2.type == SID_NA)) {
+      socks[s]->sid2.type = SID_UNKNOWN;
+    }
+  }
+  return;
+}
+
+/**
  * @brief Apply Chip and SID detection results
  *
  * @param DetectionResult *det

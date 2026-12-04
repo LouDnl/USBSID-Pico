@@ -766,11 +766,17 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             case CONFIG_ENABLED:  /* enabled */
               if (buffer[3] <= 1) { /* 1 or 0 */
                 usbsid_config.socketOne.enabled = (buffer[3] == 1) ? true : false;
+                apply_sid_addresses();     /* Recompute SID addresses and ids */
+                revive_readdressed_sids(); /* N/A slots with an address become unknown */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               };
               break;
             case SOCKET_DUALSID:  /* dualsid */
               if (buffer[3] <= 1) { /* 1 or 0 */
                 usbsid_config.socketOne.dualsid = (buffer[3] == 1) ? true : false;
+                apply_sid_addresses();     /* Recompute SID addresses and ids */
+                revive_readdressed_sids(); /* N/A slots with an address become unknown */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               };
               break;
             case SOCKET_CHIPTYPE: /* chiptype */
@@ -799,11 +805,17 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             case CONFIG_ENABLED:  /* enabled */
               if (buffer[3] <= 1) { /* 1 or 0 */
                 usbsid_config.socketTwo.enabled = (buffer[3] == 1) ? true : false;
+                apply_sid_addresses();     /* Recompute SID addresses and ids */
+                revive_readdressed_sids(); /* N/A slots with an address become unknown */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               };
               break;
             case SOCKET_DUALSID:  /* dualsid */
               if (buffer[3] <= 1) { /* 1 or 0 */
                 usbsid_config.socketTwo.dualsid = (buffer[3] == 1) ? true : false;
+                apply_sid_addresses();     /* Recompute SID addresses and ids */
+                revive_readdressed_sids(); /* N/A slots with an address become unknown */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               };
               break;
             case SOCKET_CHIPTYPE: /* chiptype */

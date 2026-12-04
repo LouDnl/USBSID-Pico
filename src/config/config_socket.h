@@ -47,6 +47,7 @@ void        apply_fmopl_config(RuntimeCFG *rt);
 void        apply_preset_wrapper(SocketPreset preset);
 void        flip_sockets(void);
 void        apply_sid_addresses(void);
+void        revive_readdressed_sids(void);
 ConfigError apply_detection_results(const DetectionResult *det);
 ConfigError verify_socket_detection_results(const DetectionResult *det);
 Socket      default_socket(int id);
