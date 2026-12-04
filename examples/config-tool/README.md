@@ -13,7 +13,7 @@ $ cfg_usbsid [arguments]
 Some commands can be combined in a single call, there is no need to run the tool once per command.
 Commands marked with a ¹ can be combined and run in the order given, for example:
   $ cfg_usbsid -sc 1 -lc 1 -sau 1 -s
-Commands without a ¹ run alone or must come last, they end the run or reboot the board.
+Commands without a ¹ run alone or must come last, they end a run or reboot the board.
 A '-s' is deferred: it saves once after all other commands, wherever it is given.
 
 --[HELP]----------------------------------------------------------------------------------------------------------------
@@ -51,40 +51,40 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ --clone-caps [S [N]]          : Show what the clone chip of each SID can do: chip, SID types, variants, persistence, flags
                                   No arguments lists all four SID's, S alone lists both SID's of that socket
 ¹ --clone-set-type S N TYPE [VARIANT]
-                                : Set the SID type of a clone chip and update the board config
+                                : Set SID type of a clone chip and update the board config
                                   TYPE: 6581, 8580 or fmopl (or 3, 2, 4), no fmopl for a SKPico with Ultimate64 firmware
                                   VARIANT: 0 (default, chip default) to 7 or a name, default 0
                                   Names: digiboost (SKPico 8580), r2 r3 r4 r4ar (SIDEmu 6581), r5 (SIDEmu 8580),
                                   custom1 custom2 custom3 (SIDEmu)
-¹ --clone-sync [MASK]           : Save the clone chips that need an explicit save and save the board config
+¹ --clone-sync [MASK]           : Save clone chips that need an explicit save and save the board config
                                   MASK bit 0 socket 1, bit 1 socket 2, 0 or empty for both
                                   Prints the status of each SID, not selected sockets are shown as such
-¹ --clone-keys [CHIP]           : List the settings keys, values and flags of the clone chips, needs no board
+¹ --clone-keys [CHIP]           : List settings keys, values and flags of the clone chips, needs no board
                                   CHIP: pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid, no argument lists all
 ¹ --clone-get S N [KEY ...|all] : Read settings of the clone chip, prints KEY=VALUE lines, no key or 'all' reads every key
                                   The values are valid input for --clone-set, read only keys are refused there
 ¹ --clone-set S N KEY=VALUE ... : Set settings of the clone chip, all pairs in one session, each is read back and verified
                                   Live only: the chip keeps them in RAM, there is no flash save except '--clone-sync'
-                                  VALUE: a name or a number, a bare number is the index of the name, for example
+                                  VALUE: a name or a number, a bare number is the index of a name, for example
                                   `--clone-set 1 1 filter-8580-central=6khz` or `osc2=off pot-smoothing-x=5`
-                                  The type keys (type, model, sid1-type, sid2-type, sidS-quick-type, filter) go through the firmware type command, never a bus write
-                                  SKPico, FPGASID: N is ignored, the key names the SID. SKPico writes the whole 64 byte profile live (never flash),
+                                  Type keys (type, model, sid1-type, sid2-type, sidS-quick-type, filter) go through the firmware type command, never a bus write
+                                  SKPico, FPGASID: N is ignored, key name picks SID. SKPico writes the whole 64 byte profile live (never flash),
                                   keys differ on Ultimate64 firmware (fm-volume, sid2-volume), FPGASID is never stored, its sid2- keys need FPGA revision 7
                                   SKPico sid2-type 4 and up: regular firmware fmopl fm-passive, Ultimate64 firmware 6581-pst 8580-pst 8580-boost-pst
-                                  Ultimate64 firmware writes sid2-type none and the pst values with the profile (no FMOpl),
-                                  the board config keeps its SID 2 type
+                                  Ultimate64 firmware writes sid2-type none and pst values with the profile (no FMOpl),
+                                  board config keeps its SID 2 type
                                   SKPico fw-version is the version string, Ultimate64 firmware shows /UDAC64 or /UPWM64
   --clone-dry-run                 : Modifier for get, set, set-type and sync: print the register sequence, send nothing
-  --clone-chip NAME               : Chip for the keys, with --clone-dry-run no board is needed (offsets are shown relative to the chip base)
-                                  With a board the chip must match the chip type of the socket, else nothing is sent
-  Raw access: the chip, the acknowledged config, the mirror state and the chip identity are checked before a sequence.
-  Raw reads wait at most 500 ms for the reply, a read without reply fails the command (exit 1), the exit steps still run.
-  Press Ctrl+C once to stop after the current step and twice to end the tool.
+  --clone-chip NAME               : Chip for the keys, with --clone-dry-run no board is needed (offsets are shown relative to chip base)
+                                  With a board this chip must match the socket's chip type, else nothing is sent
+  Raw access: chip, acknowledged config, mirror state and chip identity are checked before a sequence.
+  Raw reads wait at most 500 ms for a reply, a read without reply fails its command (exit 1), exit steps still run.
+  Press Ctrl+C once to stop after the current step and twice to end this tool.
   Before a type change or sync the board is probed, a busy board (config awaiting '-ack', SID tests,
   reset or pause, a heavy operation) gets nothing sent. A type change can take several seconds.
   Combine:                        `cfg_usbsid --clone-set-type 1 1 8580 --clone-sync`
   Save:                           Use '--clone-sync', not '-s', to store clone chip type changes
-                                  The type is set in the chip and the board config together, do not set it with '-w'
+                                  The type is set in chip and board config together, do not set it with '-w'
   Exit code:                      0 ok, 1 failure (firmware status not OK, no reply), 2 refused or bad argument (nothing sent)
                                   A failing clone option ends the run, later options are not executed
 --[CONFIG]--------------------------------------------------------------------------------------------------------------
@@ -92,8 +92,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -rc,      --read-clock-speed  : Read and print USBSID-Pico SID clock speed
 ¹ -rs,      --read-sock-config  : Read and print USBSID-Pico socket config settings only
 ¹ -rn,      --read-num-sids     : Read and print USBSID-Pico configured number of SID's only
-¹ -rn,      --read-num-sids     : Read and print USBSID-Pico configured number of SID's only
-¹ -ack,     --acknowledge       : Acknowledge the configuration to apply voltage to the sockets (v1.5+ only!)
+¹ -ack,     --acknowledge       : Acknowledge the configuration to apply socket voltage (v1.5+ only!)
                                   __MAKE SURE YOU READ AND VERIFY THE CONFIG FIRST!__  (v1.5+ only!)
 ¹ -a,       --apply-config      : Apply the current config settings (from USBSID-Pico memory) that you changed with '-w'
 ¹ -s,       --save-config       : Send the save config command to USBSID-Pico
@@ -103,7 +102,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
                                   Add optional positional argument `1` to reboot USBSID-Pico afterwards
   Combine:                        `cfg_usbsid -r -rc -rs -rn` or `cfg_usbsid -a -s`
   Save:                           '-s' saves once after all other commands, wherever it is given
-                                  Saved by the command itself: -lc, -sau, -sad, -pad, -ack, -sapp and the presets
+                                  Saved by each command itself: -lc, -sau, -sad, -pad, -ack, -sapp and the presets
                                   Needs '-s': -sc, -tau, -lau, -flip, -dsid, -dclone and all '-w' settings
                                   Has its own save: WiFi/NSD with -wapply, USB network/NSD with -unapply, MIDI with -mss
 --[FEATURES]------------------------------------------------------------------------------------------------------------
@@ -115,7 +114,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -sc N,    --set-clock N       : Set and apply USBSID-Pico SID clock speed
                                   0: 1000000 (Default), 1: 985248 (PAL), 2: 1022727 (NTSC),
                                   3: 1023440 (DREAN), 4: 1022730 (NTSC2)
-  -lclk N,  --link-clock N      : Link the clock to the external clock input, the board reboots on change: 1/0
+  -lclk N,  --link-clock N      : Link clock to the external clock input, board reboots on change: 1/0
 ¹ -lc N,    --lock-clockrate N  : Lock and save the clock rate from changing: True (1) False (0)
 ¹ -tau,     --toggle-audio      : Toggle the mono/stereo audio switch (PCB v1.3+ only!)
 ¹ -sau,     --set-audio N       : Set and save the mono/stereo audio switch (PCB v1.3+ only!)
@@ -125,7 +124,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
                                   0: Disabled, 1:Enabled
 ¹ -pad N,   --preset-detect N   : Disable/enable and save the silent automatic socket detection on preset selection
                                   0: Disabled, 1:Enabled
-  -rxring N, --rx-ring N        : Disable/enable and save the USB RX ringbuffer, the board reboots on change
+  -rxring N, --rx-ring N        : Disable/enable and save the USB RX ringbuffer, board reboots on change
                                   0: Disabled, 1:Enabled
   Combine:                        `cfg_usbsid -sc 1 -lc 1 -sau 1 -sad 1 -pad 1`
 --[NETWORK WIFI/BLUETOOTH]-(ONLY AVAILABLE ON _W PICO'S!)---------------------------------------------------------------
@@ -150,7 +149,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -unipm <server|dhcp|static>,
     --usbnet-ip-mode M          : Set the USB network (NCM) IP mode (or 2/0/1), persisted and applied by -unapply
                                   server (default): board 192.168.65.1/24, serves the USB link only
-                                  dhcp: needs a host bridge from the USB net interface to the LAN
+                                  dhcp: needs a host bridge from the USB net interface to a LAN
                                   static: needs host routing/proxy ARP or a bridge (set addresses with -unst)
                                   Do not bridge the USB net interface into a LAN while in server mode
 ¹ -unst I,N,G,
@@ -195,10 +194,10 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
   -lbr N,   --led-breathe N     : LED idle breathing is Enabled (1) or Disabled (0)
   -rgb N,   --rgb-enabled N     : RGBLED is Enabled (1) or Disabled (0)
   -rgbbr N  --rgb-breathe N     : RGBLED idle breathing is Enabled (1) or Disabled (0)
-  -rgbsid N,--rgb-sidtouse N    : Set the SID number the RGBLED uses (1, 2, 3 or 4)
+  -rgbsid N,--rgb-sidtouse N    : Set the SID number that RGBLED uses (1, 2, 3 or 4)
   -br N,    --rgb-brightness N  : Set the RGBLED Brightness to N (0 ~ 255)
   -fm N,    --fmopl-enabled N   : FMOpl is Enabled (1) or Disabled (0)
-                                  1: use the SID typed FMOpl in the board config, sent after the other settings,
+                                  1: use the SID typed FMOpl in board config, sent after other settings,
                                   exit with code 2 and a warning when no SID can hold it. 0: clear FMOpl
   -au ,     --audio-switch N    : Set the mono/stereo audio switch (PCB v1.3+ only!)
                                   0: Mono, 1:Stereo
@@ -211,8 +210,8 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
   -chip N,  --chiptype N        : Set the socket chiptype to:
                                   0: MOS, 1: Unknown, 2: SKPico, 3: ARMSID, 4: ARM2SID
                                   5: FPGASID, 6: RedipSID, 7: PDSID, 8: BackSID, 9: SIDEmu
-  -sid1 N,  --sid1type N        : Set the 1st SID type for the socket to:
-  -sid2 N,  --sid2type N        : Set the 2nd SID type for the socket to:
+  -sid1 N,  --sid1type N        : Set the 1st SID type for this socket to:
+  -sid2 N,  --sid2type N        : Set the 2nd SID type for this socket to:
                                   0: Unknown, 1: N/A, 2: 8580, 3: 6581, 4: FMOpl
                                   (FMOpl is refused on SID 1 of a SKPico socket)
   -a1 N,    --as-one N          : Socket 2 mirrors socket 1 (Socket 2 setting only!)
