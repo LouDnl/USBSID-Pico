@@ -1213,10 +1213,10 @@ void print_wifi_status(void)
   int len;
   memset(wifi_status, 0, count_of(wifi_status));
   len = read_chars(wifi_status, count_of(wifi_status));
-  if (debug == 1) printf("Read %d bytes of data, byte 0 = %02X byte 1 = %02X\n", len, wifi_status[0], wifi_status[1]);
+  if (debug == 1) printf("Read %d bytes of data, byte 0 = %02X byte 1 = %02X byte 2 = %02X byte 3 = %02X\n", len, wifi_status[0], wifi_status[1], wifi_status[2], wifi_status[3]);
 
-  if (len != 2) {
-    printf("Could not read WiFi status, got %d bytes instead of 2\n", len);
+  if (len != 4) {
+    printf("Could not read WiFi status, got %d bytes instead of 4\n", len);
     cfg_fail(CFG_EXIT_FAIL);
     return;
   }
@@ -1227,6 +1227,13 @@ void print_wifi_status(void)
     : (wifi_status[1] <= 1 ? onoff[wifi_status[1]] : "invalid reply"));
   printf("WiFi link:    %s\n", link);
   printf("NSD session:  %s\n", nsd);
+  if (wifi_status[2] == 1) {
+    printf("RSSI:         %d dBm\n", (int)(int8_t)wifi_status[3]);
+  } else if (wifi_status[2] == 0xFF) {
+    printf("RSSI:         N/A (not a WiFi/net build)\n");
+  } else {
+    printf("RSSI:         N/A\n");
+  }
 
   if (!read_us_features()) {
     printf("WiFi state:   unknown (could not read feature byte)\n");
@@ -2407,7 +2414,7 @@ void print_help_features(void)
 void print_help_network_wifi(void)
 {
   printf("--[NETWORK WIFI/BLUETOOTH]-(ONLY AVAILABLE ON _W PICO'S!)---------------------------------------------------------------\n");
-  printf("¹ -wifis,   --wifi-status       : Read and print WiFi link / NSD session status (and WiFi state / IP if supported)\n");
+  printf("¹ -wifis,   --wifi-status       : Read and print WiFi link / NSD session status and RSSI (and WiFi state / IP if supported)\n");
   printf("¹ -rnc,     --read-net-config   : Read and print WiFi/NSD/Bluetooth network config (and IP if supported)\n");
   printf("¹ -ssid S,  --wifi-ssid S       : Set the WiFi SSID to S\n");
   printf("¹ -psk P,   --wifi-psk P        : Set the WiFi PSK/password to P (write-only, never read back)\n");
