@@ -56,8 +56,9 @@
 #ifndef _USBSID_PROTOCOL_DEFS_
 #define _USBSID_PROTOCOL_DEFS_
 
-/* US_FEATURES reply bits, bit 1 (0x02) is unused */
+/* US_FEATURES reply bits */
 #define USBSID_FEATURE_RP2350            0x01  /* Pico2 (RP2350), unset on Pico1 (RP2040) */
+#define USBSID_FEATURE_CLONE             0x02  /* Clone chip commands CLONE_SET_SIDTYPE, CLONE_SYNC, CLONE_CAPS */
 #define USBSID_FEATURE_RGBVU             0x04  /* RGB LED onboard */
 #define USBSID_FEATURE_PIOUART           0x08  /* PIO UART */
 #define USBSID_FEATURE_NET               0x10  /* WiFi/Bluetooth or USB net, WIFI_READ_IP reports live state */
@@ -81,6 +82,8 @@
 /* Raw reply sizes */
 #define USBSID_CONFIG_LEN                  64  /* READ_CONFIG reply */
 #define USBSID_SOCKETCONFIG_LEN            12  /* READ_SOCKETCFG reply */
+#define USBSID_CLONE_REPLY_LEN              4  /* CLONE_SET_SIDTYPE and CLONE_SYNC reply */
+#define USBSID_CLONE_CAPS_LEN               8  /* CLONE_CAPS reply */
 
 /* Internal SID player sub-commands */
 #define USBSID_PLAYER_START              0xE1  /* Start play of a loaded tune */
@@ -205,6 +208,12 @@ enum ConfigSubCommands
   STOP_TESTS          = 0x59,  /* Interrupt any running SID tests */
   DETECT_CLONES       = 0x5A,  /* Detect clone SID types */
   AUTO_DETECT         = 0x5B,  /* Run auto detection routine (fallback/workaround for rp2350 bug) */
+
+  /* Clone chip SID type, socket and SID numbers on the wire are 1 based.
+   * SIDType values: 2 = 8580, 3 = 6581, 4 = FMOpl */
+  CLONE_SET_SIDTYPE   = 0x5C,  /* Byte 2 = socket 1/2, byte 3 = SID 1/2, byte 4 = SIDType, byte 5 = variant, 4 byte reply {CloneStatus, type, variant, persisted} */
+  CLONE_SYNC          = 0x5D,  /* Byte 2 = socket mask, bit 0 socket 1, bit 1 socket 2, 0 = both, 4 byte reply {CloneStatus S1 SID1, S1 SID2, S2 SID1, S2 SID2} */
+  CLONE_CAPS          = 0x5E,  /* Byte 2 = socket 1/2, byte 3 = SID 1/2, 8 byte reply, see CLONE_CAPS reply layout */
 
   /* MIDI */
   LOAD_MIDI_STATE     = 0x60,  /* Load the MIDI config (channels, patches, arp tables, CC map) from flash into memory */
@@ -354,6 +363,70 @@ enum CloneChipIOBytes
   WRITE_SIDEMU   = (WRITE_CLONECHIP | (int)CHIP_SIDEMU),   /* 0xB9 */
 };
 
+/**
+ * @brief Clone chip request status
+ * Reply status byte of CLONE_SET_SIDTYPE, CLONE_SYNC and CLONE_CAPS.
+ * Any value other than CLONE_OK leaves board config unchanged,
+ * except a refused board save after a chip that stores the change
+ * by itself: status != CLONE_OK with type == requested type.
+ *
+ */
+typedef enum CloneStatus
+{
+  CLONE_OK = 0,              /* Applied and verified */
+  CLONE_ERR_ARGS,            /* Invalid socket, SID, type or variant */
+  CLONE_ERR_NOT_CLONE,       /* Socket holds a real, unknown or unsupported chip */
+  CLONE_ERR_UNSUPPORTED,     /* Chip cannot do this type, SID, variant or action */
+  CLONE_ERR_PROBE_MISMATCH,  /* Live probe found another chip than configured */
+  CLONE_ERR_VERIFY,          /* Chip readback differs, previous type restored */
+  CLONE_ERR_IO,              /* Chip sequence or board config flash readback failed */
+  CLONE_ERR_BUSY,            /* Bus busy or config awaits CONFIG_ACK, retry later */
+  CLONE_ERR_NO_SOCKET,       /* Socket or SID slot disabled or absent */
+  CLONE_STATUS_COUNT,        /* Number of status codes */
+} CloneStatus;
+
+/**
+ * @brief Clone chip persistence of a SID type change, CLONE_CAPS byte 4
+ *
+ */
+typedef enum ClonePersist
+{
+  CLONE_PERSIST_VOLATILE = 0,  /* Reverts on power cycle, no save */
+  CLONE_PERSIST_AUTO,          /* Chip stores at once, board config saved with it */
+  CLONE_PERSIST_EXPLICIT,      /* Volatile until the chip save sequence runs */
+  CLONE_PERSIST_COUNT,         /* Number of persistence modes */
+} ClonePersist;
+
+/**
+ * @brief CLONE_CAPS reply layout
+ *  0 = chip type (ChipType) of the socket
+ *  1 = SID type mask of the SID, bit n = SIDType n:
+ *      0x04 = 8580, 0x08 = 6581, 0x10 = FMOpl
+ *  2 = 8580 variant mask, bit n = variant n allowed, bit 0 = chip default
+ *  3 = 6581 variant mask, same layout as byte 2
+ *  4 = persistence (ClonePersist)
+ *  5 = flags (CloneCapsFlags)
+ *  6 = status (CloneStatus), bytes 1 to 5 and 7 are 0 unless CLONE_OK
+ *  7 = FMOpl variant mask, same layout as byte 2
+ *
+ * SIDKick-pico with Ultimate64 firmware: CLONE_CAPF_SKPICO_U64 set, FMOpl
+ * absent from byte 1, byte 7 = 0. Firmware line comes from a socket's latest
+ * SIDKick-pico version read, before that, replies match
+ * the regular firmware.
+ *
+ */
+enum CloneCapsFlags
+{
+  CLONE_CAPF_SID_OK      = 0x01,  /* Chip supports this SID of the socket */
+  CLONE_CAPF_FM_PER_SID  = 0x02,  /* FMOpl is selected per SID */
+  CLONE_CAPF_FM_NOVERIFY = 0x04,  /* FMOpl change cannot be read back */
+  CLONE_CAPF_SET_TYPE    = 0x08,  /* SID type set is implemented */
+  CLONE_CAPF_READ_TYPE   = 0x10,  /* SID type readback is implemented */
+  CLONE_CAPF_SAVE        = 0x20,  /* Chip save sequence is implemented */
+  CLONE_CAPF_RAW         = 0x40,  /* Raw config read and write are implemented */
+  CLONE_CAPF_SKPICO_U64  = 0x80,  /* SIDKick-pico runs Ultimate64 firmware, no FMOpl */
+};
+
 
 /* SET_CONFIG item ids, byte 2 = item, bytes 3 and up = values */
 enum SetConfigTypes
@@ -402,12 +475,12 @@ enum NetModes
 
 /**
  * @brief US_FEATURES reply bits, values from USBSID_FEATURE_*
- * Bit 1 (0x02) is unused
  *
  */
 enum USFeatures
 {
   US_FEATURE_RP2350    = USBSID_FEATURE_RP2350,
+  US_FEATURE_CLONE     = USBSID_FEATURE_CLONE,
   US_FEATURE_RGBVU     = USBSID_FEATURE_RGBVU,
   US_FEATURE_PIOUART   = USBSID_FEATURE_PIOUART,
   US_FEATURE_NET       = USBSID_FEATURE_NET,

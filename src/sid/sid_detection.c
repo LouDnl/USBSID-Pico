@@ -47,6 +47,9 @@ static volatile bool detection_logging = true;
 /* Local volatile variable to state SIDKICK-pico firmware type */
 static volatile bool skpico_is_u64fw = false;
 
+/* SIDKick-pico config index of the SID1 type */
+#define SKPICO_CFG_SID1_TYPE 0
+
 
 /**
  * @brief Set the detection logging object
@@ -298,17 +301,73 @@ end:
 }
 
 /**
+ * @brief Ask a clone chip for its own configured SID type
+ * @note Routines from 1541Ultimate-II, chips without such a query return
+ *       SID_UNKNOWN without touching the bus. PDsid, ARM(2)SID and SIDEmu
+ *       answer through the read_type op of their clone module.
+ *
+ * @param uint8_t base_address address of the SID slot
+ * @param uint8_t sid_idx 0 = first SID of the socket, 1 = second SID
+ * @param uint8_t chiptype
+ * @return SIDType SID_6581, SID_8580 or SID_UNKNOWN
+ */
+SIDType detect_sidtype_by_chip(uint8_t base_address, uint8_t sid_idx, uint8_t chiptype)
+{
+  SIDType sidtype = SID_UNKNOWN;
+  switch (chiptype) {
+    case CHIP_PDSID:
+    case CHIP_ARMSID:
+    case CHIP_ARM2SID:
+    case CHIP_SIDEMU: {
+      /* Ask the chip module, PDsid 'P' 'D', ARM(2)SID 'F' 'I', SIDEmu mixer flags */
+      const CloneOps *ops = clone_ops_for((ChipType)chiptype);
+      if ((ops == NULL) || (ops->read_type == NULL)) break;
+      uint8_t variant = CLONE_VARIANT_DEFAULT;
+      sidtype = ops->read_type(base_address, sid_idx, &variant);
+      if(detection_logging) usSID("  %s @ $%02x type %d variant %u\n", ops->name, base_address, sidtype, variant);
+      break;
+    }
+    case CHIP_SKPICO: {
+      /* Read SID1 type only, module finds second SID through
+       * board config, which can differ from the probed layout */
+      if (sid_idx != 0) break;
+      /* Ask the chip module, config[0] of profile 0 */
+      const CloneOps *ops = clone_ops_for(CHIP_SKPICO);
+      if ((ops == NULL) || (ops->read_type == NULL)) break;
+      uint8_t variant = CLONE_VARIANT_DEFAULT;
+      sidtype = ops->read_type(base_address, sid_idx, &variant);
+      if(detection_logging) usSID("  SIDKick-pico @ $%02x type %d variant %u (is_u64fw: %s)\n",
+        base_address, sidtype, variant, boolean_str(skpico_is_u64fw));
+      break;
+    }
+    default: /* CHIP_REAL, CHIP_FPGASID, CHIP_BACKSID, CHIP_UNKNOWN */
+      return SID_UNKNOWN;
+  }
+  if(detection_logging) usSID("  $%02x detect_sidtype_by_chip return %d\n", base_address, sidtype);
+  return sidtype;
+}
+
+/**
  * @brief Detect SID type
  * @note Could return a false positive, always check configuration after use
  *
- * @param uint8_t base_address
+ * @param uint8_t base_address address of the SID slot
+ * @param uint8_t sid_idx 0 = first SID of the socket, 1 = second SID
+ * @param uint8_t chiptype
  * @return uint8_t SIDType
  */
-SIDType detect_sidtype_at(uint8_t base_address, uint8_t chiptype)
+SIDType detect_sidtype_at(uint8_t base_address, uint8_t sid_idx, uint8_t chiptype)
 {
   if(detection_logging) usSID("Detecting SIDType @ $%02x (chiptype=%d)\n", base_address, chiptype);
 
   uint8_t sidtype;
+  /* Ask the clone chip first */
+  sidtype = detect_sidtype_by_chip(base_address, sid_idx, chiptype);
+  if (sidtype != SID_UNKNOWN) {
+    if(detection_logging) usSID("Detected SIDType %d @ $%02x = %s\n", sidtype, base_address, sid_type_name(sidtype));
+    return sidtype;
+  }
+
   /* Use waveform method */
   sidtype = detect_sid_model(base_address);
   if (sidtype == SID_UNKNOWN) {
@@ -317,14 +376,17 @@ SIDType detect_sidtype_at(uint8_t base_address, uint8_t chiptype)
   }
   /* Fallback for CHIP_ARMSID, CHIP_BACKSID */
   if (sidtype == SID_UNKNOWN
-    && (chiptype == CHIP_ARMSID) || (chiptype == CHIP_BACKSID)) {
+    && (chiptype == CHIP_ARMSID || chiptype == CHIP_BACKSID)) {
     sidtype = detect_sid_reflex(base_address);
   }
 
   /* If unknown, check for FMOpl */
-  /* NOTICE: Advise users to _not_ use the u64 skpico fw version for usbsid */
-  if ((((chiptype == CHIP_SKPICO)
-     /* WARNING: Detecting anything with the SKPico u64 socket 2 adapter does not work! (yet) */
+  /* NOTICE: SIDKick-pico Ultimate64 firmware: dual SID on A5, no FMOpl */
+  /* SIDKick-pico runs FMOpl as its second SID only, skip the probe on SID 1 */
+  if ((chiptype == CHIP_SKPICO) && (sid_idx == 0) && (sidtype == SID_UNKNOWN)) {
+    if(detection_logging) usSID("  SIDKick-pico @ $%02x SID 1: FMOpl is SID 2 only, FMOpl probe skipped\n", base_address);
+  }
+  if (((((chiptype == CHIP_SKPICO) && (sid_idx != 0))
      || (chiptype == CHIP_ARM2SID))
      && (sidtype == SID_UNKNOWN))) {
     if (detect_fmopl(base_address)) {
@@ -354,9 +416,9 @@ static DetectionResult detect_socket_sid(DetectionResult result, uint8_t s_addr1
   }
 
   if (result.socket[socket].present) {
-    result.socket[socket].sid1_type = detect_sidtype_at(s_addr1, result.socket[socket].chiptype);
+    result.socket[socket].sid1_type = detect_sidtype_at(s_addr1, 0, result.socket[socket].chiptype);
     if (result.socket[socket].supports_dual) {
-      result.socket[socket].sid2_type = detect_sidtype_at(s_addr2, result.socket[socket].chiptype);
+      result.socket[socket].sid2_type = detect_sidtype_at(s_addr2, 1, result.socket[socket].chiptype);
     } else {
       result.socket[socket].sid2_type = SID_NA;
     }
@@ -516,6 +578,7 @@ bool detect_pdsid(uint8_t base_address)
   cycled_write_operation((PDREG_D+ base_address),PDSID_D,6); /* 0x44 */
   cycled_delay_operation(4); /* 4 cycles */
   uint8_t pdsid_id = cycled_read_operation((PDREG_D + base_address),6);
+  cycled_write_operation((PDREG_P + base_address),0x00,6); /* Leave config mode */
   if (pdsid_id == PDSID_ID) { /* 0x53 'S' */
     if(detection_logging) usSID("  Found PDsid @ $%02x\n", base_address);
     return true;
@@ -579,7 +642,8 @@ RETRY:;
       goto FAIL;
     }
   } else {
-    sidemu_identifier[num] = sidemu_id;
+    /* Store up to 16 characters, keep the terminating NUL */
+    if (num < (sizeof(sidemu_identifier) - 1)) sidemu_identifier[num] = sidemu_id;
     num++;
     if (num > 20) goto FAIL;
     goto RETRY;
@@ -679,9 +743,8 @@ static DetectionResult detect_socket_chip(DetectionResult result, Config * probe
   }
   result.socket[socket].present = (result.socket[socket].chiptype != CHIP_UNKNOWN);
   result.socket[socket].supports_dual = (
-    /* DualSID supporting clones */
-    (result.socket[socket].chiptype == CHIP_SKPICO &&
-    !skpico_is_u64fw) || /* Cannot have dualSID in a single socket with u64 firmware */
+    /* DualSID supporting clones, SIDKick-pico on both firmware lines */
+    result.socket[socket].chiptype == CHIP_SKPICO ||
     result.socket[socket].chiptype == CHIP_FPGASID ||
     result.socket[socket].chiptype == CHIP_ARM2SID
   );
@@ -963,10 +1026,55 @@ ConfigError sid_auto_detect(bool at_boot)
 }
 
 /**
- * @brief Handles chip and SID detection and configuration changes
- * @note Special function used in config_socket:apply_preset()
+ * @brief Check whether a detected SID type is a chip answer worth applying
  *
- * @return ConfigError CFG_OK on success, otherwise the error from applying detection results
+ * @param uint8_t type
+ * @return true for SID_6581, SID_8580 and SID_FMOPL
+ */
+static bool silent_sidtype_known(uint8_t type)
+{
+  return ((type == SID_6581) || (type == SID_8580) || (type == SID_FMOPL));
+}
+
+/**
+ * @brief Apply the detected SID types of verified clone sockets to RAM
+ * @note Never changes chip type, enable or dual SID of a socket. Real and
+ *       unknown sockets keep their configured SID types. A socket whose
+ *       detected chip differs from the configured chip keeps its types.
+ *       Saves nothing.
+ *
+ * @param const DetectionResult *det
+ * @return ConfigError CFG_OK, or the detection error
+ */
+static ConfigError apply_silent_sidtypes(const DetectionResult *det)
+{
+  if (!det->success) {
+    return ((det->error != CFG_OK) ? det->error : CFG_ERR_DETECTION_FAILED);
+  }
+  Socket *socks[2] = { &usbsid_config.socketOne, &usbsid_config.socketTwo };
+  for (int s = 0; s < 2; s++) {
+    Socket *sock = socks[s];
+    const SocketDetection *d = &det->socket[s];
+    uint8_t chip = sock->chiptype;
+    if ((chip >= CHIP_COUNT) || (chip == CHIP_REAL) || (chip == CHIP_UNKNOWN)) continue;
+    if (d->chiptype != chip) {
+      usWRN("Socket %d: detected %s, config holds %s, run auto detection to update\n",
+        (s + 1), chip_type_name((ChipType)d->chiptype), chip_type_name((ChipType)chip));
+      continue;
+    }
+    if (silent_sidtype_known(d->sid1_type)) sock->sid1.type = d->sid1_type;
+    if (silent_sidtype_known(d->sid2_type)) sock->sid2.type = d->sid2_type;
+  }
+  return CFG_OK;
+}
+
+/**
+ * @brief Read the SID types of verified clone sockets for a preset change
+ * @note Used by config_socket:apply_preset() only. Updates the SID types
+ *       of verified clone sockets in RAM, never chip type, enable or dual
+ *       SID, never saves and never raises a socket voltage.
+ *
+ * @return ConfigError CFG_OK on success, otherwise the detection error
  */
 ConfigError sid_auto_detect_silent(void)
 {
@@ -981,8 +1089,8 @@ ConfigError sid_auto_detect_silent(void)
   bus_drain();
   bus_resync();
 
-  /* Apply results */
-  err = apply_detection_results(&det);
+  /* Apply SID types of verified clone sockets only */
+  err = apply_silent_sidtypes(&det);
   if (err != CFG_OK) {
 #if PCB_VERSION_INT >= 15
     if (!voltage_state) { voltage_state_off(); }; /* Turn off regulators if they were off before */

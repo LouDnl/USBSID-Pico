@@ -39,6 +39,7 @@
 #include <sid_cloneconfig.h>
 #include <sid_tests.h>
 #include <clone_skpico.h>
+#include <clone_chip.h>
 #include <config_bus.h>
 #include <config_socket.h>
 #include <config_logging.h>
@@ -628,6 +629,7 @@ bool config_is_query(uint8_t cmd)
     case US_FEATURES:
     case GET_AUDIO:
     case TOGGLE_AUDIO:
+    case CLONE_CAPS:
 #if defined(USE_USB_NET)
     case USBNET_READ_IPCFG:
 #endif
@@ -639,6 +641,45 @@ bool config_is_query(uint8_t cmd)
     default:
       return false;
   }
+}
+
+/* Check the clone sub-commands against their neighbours in ConfigSubCommands */
+_Static_assert((CLONE_SET_SIDTYPE > AUTO_DETECT) && (CLONE_SYNC > CLONE_SET_SIDTYPE)
+  && (CLONE_CAPS > CLONE_SYNC) && (CLONE_CAPS < LOAD_MIDI_STATE),
+  "clone sub-commands overlap other config sub-commands");
+
+/**
+ * @brief Check whether a clone command must be refused as busy
+ * @note Second refusal beside the gate checks in clone_chip.c
+ *
+ * @return bool true while config awaits confirmation, a heavy bus
+ *         operation or a SID test runs, SIDs are in reset or paused,
+ *         or the onboard player or emulator runs
+ */
+bool clone_cmd_busy(void)
+{
+  if (usbsid_config.need_confirmation || config_unacknowledged()) return true;
+  if (bus_heavy_op_active() || running_tests) return true;
+  if (get_reset_state() || get_paused_state()) return true;
+#if defined(ONBOARD_EMULATOR)
+  if (is_sidplayerplaying() || emulator_running) return true;
+#endif /* ONBOARD_EMULATOR */
+  return false;
+}
+
+/**
+ * @brief Return the board config SID type of a 0 based socket and SID
+ *
+ * @param uint8_t socket 0 or 1
+ * @param uint8_t sid_idx 0 or 1
+ * @return uint8_t SIDType, SID_UNKNOWN when out of range
+ */
+static uint8_t clone_cmd_slot_type(uint8_t socket, uint8_t sid_idx)
+{
+  const Socket *sock = ((socket == 0) ? &usbsid_config.socketOne
+    : ((socket == 1) ? &usbsid_config.socketTwo : NULL));
+  if ((sock == NULL) || (sid_idx >= CLONE_MAX_SIDS)) return SID_UNKNOWN;
+  return ((sid_idx == 0) ? sock->sid1.type : sock->sid2.type);
 }
 
 /**
@@ -1420,13 +1461,13 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
     case DETECT_SIDS:       /* Detect SID types per socket */
       if (buffer[1] == 0) {
         usCFG("DETECT_SIDS (ALL)\n");
-        usbsid_config.socketOne.sid1.type = detect_sidtype_at(usbsid_config.socketOne.sid1.addr, usbsid_config.socketOne.chiptype);
+        usbsid_config.socketOne.sid1.type = detect_sidtype_at(usbsid_config.socketOne.sid1.addr, 0, usbsid_config.socketOne.chiptype);
         if (usbsid_config.socketOne.dualsid) {
-          usbsid_config.socketOne.sid2.type = detect_sidtype_at(usbsid_config.socketOne.sid2.addr, usbsid_config.socketOne.chiptype);
+          usbsid_config.socketOne.sid2.type = detect_sidtype_at(usbsid_config.socketOne.sid2.addr, 1, usbsid_config.socketOne.chiptype);
         }
-        usbsid_config.socketTwo.sid1.type = detect_sidtype_at(usbsid_config.socketTwo.sid1.addr, usbsid_config.socketTwo.chiptype);
+        usbsid_config.socketTwo.sid1.type = detect_sidtype_at(usbsid_config.socketTwo.sid1.addr, 0, usbsid_config.socketTwo.chiptype);
         if (usbsid_config.socketTwo.dualsid) {
-          usbsid_config.socketTwo.sid2.type = detect_sidtype_at(usbsid_config.socketTwo.sid2.addr, usbsid_config.socketTwo.chiptype);
+          usbsid_config.socketTwo.sid2.type = detect_sidtype_at(usbsid_config.socketTwo.sid2.addr, 1, usbsid_config.socketTwo.chiptype);
         }
         memset(write_buffer_p, 0 ,64);  /* Empty the write buffer pointer */
         read_config(&usbsid_config);    /* Read the config into the config buffer */
@@ -1484,6 +1525,95 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
         write_back_data(64);
       }
       break;
+    case CLONE_SET_SIDTYPE: /* Request a SID type on a verified clone SID */
+    {
+      uint8_t sock = (uint8_t)(buffer[1] - 1);  /* Wire numbers are 1 based */
+      uint8_t sid = (uint8_t)(buffer[2] - 1);
+      uint8_t type = buffer[3];
+      uint8_t variant = ((size >= 5) ? buffer[4] : (uint8_t)CLONE_VARIANT_DEFAULT);
+      usCFG("CLONE_SET_SIDTYPE socket %u SID %u type %u variant %u\n", buffer[1], buffer[2], type, variant);
+      CloneResult res = {
+        .status = CLONE_ERR_ARGS,
+        .type = (SIDType)clone_cmd_slot_type(sock, sid),
+        .variant = CLONE_VARIANT_DEFAULT,
+        .persisted = false,
+      };
+      if ((size < 4) || (sock >= CLONE_MAX_SOCKETS) || (sid >= CLONE_MAX_SIDS)
+          || ((type != SID_6581) && (type != SID_8580) && (type != SID_FMOPL))
+          || (variant > CLONE_VARIANT_MAX)) {
+        usERR("CLONE_SET_SIDTYPE refused: bad arguments\n");
+        res.status = CLONE_ERR_ARGS;
+      } else if (clone_cmd_busy()) {
+        usERR("CLONE_SET_SIDTYPE refused: board busy\n");
+        res.status = CLONE_ERR_BUSY;
+      } else {
+        clone_request_sidtype(sock, sid, (SIDType)type, variant, &res);
+      }
+      memset(write_buffer_p, 0, 64);
+      write_buffer_p[0] = (uint8_t)res.status;
+      write_buffer_p[1] = (uint8_t)res.type;
+      write_buffer_p[2] = res.variant;
+      write_buffer_p[3] = (uint8_t)res.persisted;
+      usCFG("CLONE_SET_SIDTYPE reply: status %u type %u variant %u persisted %u\n",
+        write_buffer_p[0], write_buffer_p[1], write_buffer_p[2], write_buffer_p[3]);
+      write_back_data(USBSID_CLONE_REPLY_LEN);
+      break;
+    }
+    case CLONE_SYNC: /* Push board SID types to the clone chips */
+    {
+      uint8_t mask = ((size >= 2) ? buffer[1] : 0);
+      usCFG("CLONE_SYNC socket mask $%02x\n", mask);
+      uint8_t reply[USBSID_CLONE_REPLY_LEN];
+      memset(reply, 0xFF, sizeof(reply));  /* 0xFF = socket not selected */
+      if (mask == 0) mask = 0x03;  /* 0 = both sockets */
+      if ((mask & ~0x03) != 0) {
+        usERR("CLONE_SYNC refused: bad socket mask\n");
+        memset(reply, CLONE_ERR_ARGS, sizeof(reply));
+      } else {
+        for (uint8_t sk = 0; sk < CLONE_MAX_SOCKETS; sk++) {
+          if ((mask & (1u << sk)) == 0) continue;
+          if (clone_cmd_busy()) {
+            usERR("CLONE_SYNC socket %u refused: board busy\n", (sk + 1));
+            reply[(sk * CLONE_MAX_SIDS)] = reply[(sk * CLONE_MAX_SIDS) + 1] = CLONE_ERR_BUSY;
+            continue;
+          }
+          CloneResult sres[CLONE_MAX_SIDS];
+          clone_sync_socket(sk, sres);
+          for (uint8_t i = 0; i < CLONE_MAX_SIDS; i++) {
+            reply[(sk * CLONE_MAX_SIDS) + i] = (uint8_t)sres[i].status;
+          }
+        }
+      }
+      memset(write_buffer_p, 0, 64);
+      memcpy(write_buffer_p, reply, sizeof(reply));
+      usCFG("CLONE_SYNC reply: %u %u %u %u\n", reply[0], reply[1], reply[2], reply[3]);
+      write_back_data(USBSID_CLONE_REPLY_LEN);
+      break;
+    }
+    case CLONE_CAPS: /* Read the clone capabilities of one SID, no bus access */
+    {
+      uint8_t sock = (uint8_t)(buffer[1] - 1);  /* Wire numbers are 1 based */
+      uint8_t sid = (uint8_t)(buffer[2] - 1);
+      usCFG("CLONE_CAPS socket %u SID %u\n", buffer[1], buffer[2]);
+      uint8_t reply[USBSID_CLONE_CAPS_LEN];
+      memset(reply, 0, sizeof(reply));
+      if ((size < 3) || (sock >= CLONE_MAX_SOCKETS) || (sid >= CLONE_MAX_SIDS)) {
+        usERR("CLONE_CAPS refused: bad arguments\n");
+        reply[6] = CLONE_ERR_ARGS;
+      } else if (clone_cmd_busy()) {
+        usERR("CLONE_CAPS refused: board busy\n");
+        reply[0] = ((sock == 0) ? usbsid_config.socketOne.chiptype : usbsid_config.socketTwo.chiptype);
+        reply[6] = CLONE_ERR_BUSY;
+      } else {
+        clone_get_caps(sock, sid, reply);
+      }
+      memset(write_buffer_p, 0, 64);
+      memcpy(write_buffer_p, reply, sizeof(reply));
+      usCFG("CLONE_CAPS reply: %02x %02x %02x %02x %02x %02x %02x %02x\n",
+        reply[0], reply[1], reply[2], reply[3], reply[4], reply[5], reply[6], reply[7]);
+      write_back_data(USBSID_CLONE_CAPS_LEN);
+      break;
+    }
     case TEST_ALLSIDS:
       usCFG("TEST_ALLSIDS\n");
       running_tests = true;

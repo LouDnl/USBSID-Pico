@@ -33,10 +33,26 @@
 
 /* Default includes */
 #include <stdint.h>
+#include <stdbool.h>
 
+/* Project includes required for this header */
+#include <clone_chip.h>
+
+
+/* Profile config size in bytes */
+#define SKPICO_CFG_SIZE      64
+/* First $1d value the chip treats as a command in config mode */
+#define SKPICO_CFG_CMD_MIN   0xFA
+/* Wait after the $1d $FF flash write, verify on board */
+#define SKPICO_FLASH_WAIT_MS 100
 
 void read_skpico_configuration(uint8_t base_address, uint8_t profile);
 void auto_update_skpico_clock(uint8_t base_address, uint8_t profile);
+void skpico_session_read(uint8_t base_address, uint8_t profile, uint8_t *cfg, bool *is_u64);
+bool skpico_session_write(uint8_t base_address, uint8_t profile, const uint8_t *cfg, bool store);
+
+/* Ops table from clone_skpico_ops.c */
+extern const CloneOps clone_ops_skpico;
 
 
 #ifdef __cplusplus

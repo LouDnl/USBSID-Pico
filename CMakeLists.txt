@@ -431,6 +431,13 @@ set(SOURCEFILES
   ${CMAKE_CURRENT_LIST_DIR}/src/sid/sid_player.c
   ${CMAKE_CURRENT_LIST_DIR}/src/sid/sid_tests.c
   ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_skpico.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_skpico_ops.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_chip.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_pdsid.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_armsid.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_sidemu.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_fpgasid.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_backsid.c
   ${CMAKE_CURRENT_LIST_DIR}/src/mcu.c
   ${CMAKE_CURRENT_LIST_DIR}/src/usb_descriptors.c
 )

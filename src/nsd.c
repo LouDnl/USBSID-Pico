@@ -970,7 +970,7 @@ static uint16_t handle_try_set_sid_model(uint8_t sid_number, const uint8_t *payl
       /* set_sidemu_sidtype() (sid_cloneconfig.c) is itself unfinished
        * upstream. The NSD model index (0=6581, 1=8580) is passed through. */
       if (bus_try_claim(BUS_OWNER_NET)) {
-        if (chiptype == CHIP_SIDEMU || chiptype == CHIP_UNKNOWN) {
+        if (chiptype == CHIP_SIDEMU) {
           set_sidemu_sidtype(base_address, payload[0]);
         }
         bus_release(BUS_OWNER_NET);

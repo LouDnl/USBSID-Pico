@@ -31,6 +31,9 @@
   extern "C" {
 #endif
 
+/* Project includes required for this header */
+#include <clone_chip.h>
+
 
 #define FPGASID_ID 0xF51D
 #define CONF_HI    0x19
@@ -46,6 +49,10 @@ static const char __in_flash("fpgasid_vars") *crunchydac[2] = { "on (6581)", "of
 static const char __in_flash("fpgasid_vars") *filtermode[2] = { "6581", "8580" };
 static const char __in_flash("fpgasid_vars") *outputmode[2] = { "dual output over SID1 & SID2 channels -> stereo", "dual output over SID1 channel -> mono mix" };
 static const char __in_flash("fpgasid_vars") *sid2addr[5] = { "$d400 ", "$de00 ", "$d500 ", "$d420 ", "" };
+
+
+/* Ops table from clone_fpgasid.c */
+extern const CloneOps clone_ops_fpgasid;
 
 
 #ifdef __cplusplus

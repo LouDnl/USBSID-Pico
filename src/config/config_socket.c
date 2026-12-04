@@ -33,6 +33,7 @@
 #include <midi.h>
 #include <sid.h>
 #include <sid_detection.h>
+#include <clone_chip.h>
 #include <logging.h>
 #include <usbsid.h>
 
@@ -346,7 +347,20 @@ ConfigError apply_detection_results(const DetectionResult *det)
 }
 
 /**
+ * @brief Check whether a SID type change on a chip type needs confirmation
+ *
+ * @param uint8_t chiptype
+ * @return true for real, unknown and out of range chip types
+ */
+static bool sidtype_change_needs_confirmation(uint8_t chiptype)
+{
+  return ((chiptype >= CHIP_COUNT) || (chiptype == CHIP_REAL) || (chiptype == CHIP_UNKNOWN));
+}
+
+/**
  * @brief Verifies detection results on socket change activity only
+ * @note Treat any SID type change on a real or unknown socket as a change,
+ *       log SID type changes of clone sockets only
  *
  * @param DetectionResult *det
  * @return ConfigError
@@ -372,10 +386,28 @@ ConfigError verify_socket_detection_results(const DetectionResult *det)
   if ((det->socket[1].chiptype == CHIP_REAL) && s2check1) {
     /* TODO: Do something here because voltage change!? */
   }
+  /* Verify SID types, real or unknown sockets need confirmation */
+  const Socket *socks[2] = { &usbsid_config.socketOne, &usbsid_config.socketTwo };
+  bool type_changed[2];
+  bool type_check[2];
+  for (int s = 0; s < 2; s++) {
+    type_changed[s] = ((socks[s]->sid1.type != det->socket[s].sid1_type)
+      || (socks[s]->sid2.type != det->socket[s].sid2_type));
+    type_check[s] = (type_changed[s]
+      && (sidtype_change_needs_confirmation(socks[s]->chiptype)
+        || sidtype_change_needs_confirmation(det->socket[s].chiptype)));
+    /* Log clone SID type changes, these apply without confirmation */
+    if (type_changed[s] && !type_check[s]) {
+      usSOCK("  %s SID type changed: was: %s/%s detected: %s/%s\n", config_socket_num(s),
+        sid_type_name(socks[s]->sid1.type), sid_type_name(socks[s]->sid2.type),
+        sid_type_name(det->socket[s].sid1_type), sid_type_name(det->socket[s].sid2_type));
+    }
+  }
 
   /* Anything changed!? */
   if (s1check1 || s1check2 || s1check3
-      || s2check1 || s2check2 || s2check3 ) {
+      || s2check1 || s2check2 || s2check3
+      || type_check[0] || type_check[1]) {
     usSOCK("  SocketOne detected changes:\n");
     usSOCK("    Chip: %s was: %s detected: %s\n",
       changed_str(s1check1),
@@ -389,9 +421,15 @@ ConfigError verify_socket_detection_results(const DetectionResult *det)
       changed_str(s1check2),
       boolean_str(usbsid_config.socketOne.dualsid),
       boolean_str(det->socket[0].supports_dual));
+    usSOCK("    SID type: %s was: %s/%s detected: %s/%s\n",
+      changed_str(type_changed[0]),
+      sid_type_name(usbsid_config.socketOne.sid1.type),
+      sid_type_name(usbsid_config.socketOne.sid2.type),
+      sid_type_name(det->socket[0].sid1_type),
+      sid_type_name(det->socket[0].sid2_type));
     usSOCK("  SocketTwo detected changes:\n");
     usSOCK("    Chip: %s was: %s detected: %s\n",
-      changed_str(s1check1),
+      changed_str(s2check1),
       chip_type_name(usbsid_config.socketTwo.chiptype),
       chip_type_name(det->socket[1].chiptype));
     usSOCK("    Present: %s was: %s detected: %s\n",
@@ -402,6 +440,12 @@ ConfigError verify_socket_detection_results(const DetectionResult *det)
       changed_str(s2check2),
       boolean_str(usbsid_config.socketTwo.dualsid),
       boolean_str(det->socket[1].supports_dual));
+    usSOCK("    SID type: %s was: %s/%s detected: %s/%s\n",
+      changed_str(type_changed[1]),
+      sid_type_name(usbsid_config.socketTwo.sid1.type),
+      sid_type_name(usbsid_config.socketTwo.sid2.type),
+      sid_type_name(det->socket[1].sid1_type),
+      sid_type_name(det->socket[1].sid2_type));
     return CFG_ERR_CHANGE_DETECTED;
   }
 
@@ -644,8 +688,8 @@ static ConfigError apply_preset(SocketPreset preset)
     return CFG_ERR_EQUAL_PRESET;
   }
 
-  /* Run autodetection before applying preset if enabled,
-     this will ensure supporting chips and sids, etc */
+  /* Read clone SID types before applying the preset if enabled,
+     chip types and real or unknown sockets stay as configured */
   if (usbsid_config.preset_auto_detect) {
     sid_auto_detect_silent();
   }
@@ -662,6 +706,79 @@ static ConfigError apply_preset(SocketPreset preset)
   }
 
   return err;
+}
+
+/**
+ * @brief Check whether a chip type value is a known clone chip
+ *
+ * @param uint8_t chiptype
+ * @return true unless real, unknown or out of range
+ */
+static bool preset_chip_is_clone(uint8_t chiptype)
+{
+  return ((chiptype < CHIP_COUNT) && (chiptype != CHIP_REAL) && (chiptype != CHIP_UNKNOWN));
+}
+
+/**
+ * @brief Check whether a saved SID type is a type a clone can run
+ *
+ * @param uint8_t type
+ * @return true for SID_6581, SID_8580 and SID_FMOPL
+ */
+static bool preset_type_settable(uint8_t type)
+{
+  return ((type == SID_6581) || (type == SID_8580) || (type == SID_FMOPL));
+}
+
+/**
+ * @brief Save a preset without SID types of the silent detection
+ * @note An active slot of a clone socket keeps its saved flash type when
+ *       flash holds the same chip type and a 6581, 8580 or FMOpl type for
+ *       that slot. Every other slot is saved with its live type. Chip
+ *       answers return to RAM after a save only for slots whose socket
+ *       still holds that clone chip at the same active address.
+ */
+static void preset_save_without_detection(void)
+{
+  SIDChip *slots[4] = {
+    &usbsid_config.socketOne.sid1,
+    &usbsid_config.socketOne.sid2,
+    &usbsid_config.socketTwo.sid1,
+    &usbsid_config.socketTwo.sid2,
+  };
+  const uint8_t chips[2] = { usbsid_config.socketOne.chiptype, usbsid_config.socketTwo.chiptype };
+  uint8_t saved_chip[CLONE_MAX_SOCKETS];
+  uint8_t saved_type[CLONE_MAX_SOCKETS][CLONE_MAX_SIDS];
+  bool have_saved = clone_saved_types(saved_chip, saved_type);
+  uint8_t live_type[4];
+  uint8_t live_addr[4];
+
+  /* Swap in the saved SID types of active clone slots */
+  for (int i = 0; i < 4; i++) {
+    int s = (i / 2);
+    live_type[i] = slots[i]->type;
+    live_addr[i] = slots[i]->addr;
+    if (!have_saved || !preset_chip_is_clone(chips[s]) || (saved_chip[s] != chips[s])) continue;
+    if ((live_addr[i] == 0xFF) || (live_type[i] == SID_NA)) continue;
+    if (!preset_type_settable(saved_type[s][i % 2])) continue;
+    slots[i]->type = saved_type[s][i % 2];
+  }
+  fmopl_sid1_clear();  /* Keep FMOpl off a SIDKick-pico SID 1 in flash */
+  apply_fmopl_config(NULL);
+
+  save_load_config();
+
+  /* Restore chip answers in RAM, the running config holds them already */
+  const uint8_t loaded_chips[2] = { usbsid_config.socketOne.chiptype, usbsid_config.socketTwo.chiptype };
+  for (int i = 0; i < 4; i++) {
+    int s = (i / 2);
+    if ((loaded_chips[s] != chips[s]) || !preset_chip_is_clone(chips[s])) continue;
+    if ((live_addr[i] == 0xFF) || (slots[i]->addr != live_addr[i])) continue;
+    if ((live_type[i] == SID_NA) || (slots[i]->type == SID_NA)) continue;
+    slots[i]->type = live_type[i];
+  }
+  apply_fmopl_config(NULL);
+  return;
 }
 
 /**
@@ -690,8 +807,12 @@ void apply_preset_wrapper(SocketPreset preset)
     return;
   }
 
-  /* Save and load the config */
-  save_load_config();
+  /* Save and load the config, detected clone SID types stay RAM only */
+  if (usbsid_config.preset_auto_detect) {
+    preset_save_without_detection();
+  } else {
+    save_load_config();
+  }
 
   /* Re-enable logging */
   set_socketconfig_logging(true);

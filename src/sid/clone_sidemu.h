@@ -31,6 +31,9 @@
   extern "C" {
 #endif
 
+/* Project includes required for this header */
+#include <clone_chip.h>
+
 
 #define SIDEMU_WAIT_CYCLES       38  /* 16 nops * 2 cycles + 1x rts 6 cycles == 38 cycles */
 
@@ -64,6 +67,25 @@
 #define SIDEMU_MODEL_R4          0x02
 #define SIDEMU_MODEL_R4AR        0x03
 #define SIDEMU_MODEL_R5          0x04
+#define SIDEMU_MODEL_CUSTOM1     0x05
+#define SIDEMU_MODEL_CUSTOM2     0x06
+#define SIDEMU_MODEL_CUSTOM3     0x07
+#define SIDEMU_MODEL_MASK        0x07 /* Model bits in the mixer flags */
+
+#define SIDEMU_OFFS_MIXER_FLAGS  0x00 /* Mixer flags, model in bits 0..2 */
+#define SIDEMU_OFFS_CUSTOM1_FLAG 0x10 /* Custom model 1 flags */
+#define SIDEMU_OFFS_CUSTOM2_FLAG 0x20 /* Custom model 2 flags */
+#define SIDEMU_OFFS_CUSTOM3_FLAG 0x30 /* Custom model 3 flags */
+#define SIDEMU_CUSTOM_8580_CORE  0x02 /* Custom model uses the 8580 core */
+#define SIDEMU_CUSTOM_ENABLED    0x01 /* Custom model enabled */
+#define SIDEMU_CUSTOM_STRIDE     0x10 /* Offset step between custom models */
+
+#define SIDEMU_ID_FIRST          0x53 /* 'S', first ID char at offset $fe */
+#define SIDEMU_SAVE_WAIT_MS      100  /* Wait after the save command, verify on board */
+
+
+/* Ops table from clone_sidemu.c */
+extern const CloneOps clone_ops_sidemu;
 
 
 #ifdef __cplusplus

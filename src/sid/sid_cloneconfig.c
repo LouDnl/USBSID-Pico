@@ -254,12 +254,11 @@ uint8_t read_pdsid_sid_type(uint8_t base_address)
   set_detection_logging(false);
   detect_pdsid(base_address);
   cycled_write_operation((base_address + PDREG_P),PDSID_P,6);  /* 'P' */
-  sleep_ms(33); /* 2 jiffies of 16,8ms each */
+  cycled_delay_operation(4); /* 4 cycles */
   cycled_write_operation((base_address + PDREG_D),PDSID_D,6);  /* 'D' */
-  sleep_ms(33); /* 2 jiffies of 16,8ms each */
+  cycled_delay_operation(4); /* 4 cycles */
   uint8_t result = cycled_read_operation((base_address + PDREG_S),6); /* 0 = 6581, 1 = 8580 */
-  sleep_ms(33); /* 2 jiffies of 16,8ms each */
-  // cycled_write_operation((base_address + PDREG_P),0x00,6);  /* end config mode */
+  cycled_write_operation((base_address + PDREG_P),0x00,6);  /* end config mode */
   set_detection_logging(true);
   return result;
 }
@@ -278,12 +277,11 @@ bool set_pdsid_sid_type(uint8_t base_address, uint8_t type)
   set_detection_logging(false);
   detect_pdsid(base_address);
   cycled_write_operation((base_address + PDREG_P),PDSID_P,6); /* 'P' */
-  sleep_ms(33); /* 2 jiffies of 16,8ms each */
+  cycled_delay_operation(4); /* 4 cycles */
   cycled_write_operation((base_address + PDREG_D),PDSID_D,6); /* 'D' */
-  sleep_ms(33); /* 2 jiffies of 16,8ms each */
+  cycled_delay_operation(4); /* 4 cycles */
   cycled_write_operation((base_address + PDREG_S),type,6); /* 0 = 6581, 1 = 8580 */
-  sleep_ms(33); /* 2 jiffies of 16,8ms each */
-  // cycled_write_operation((base_address + PDREG_P),0x00,6);  /* end config mode */
+  cycled_write_operation((base_address + PDREG_P),0x00,6);  /* end config mode */
   set_detection_logging(true);
   return true;
 }
@@ -407,7 +405,7 @@ void read_armsid_configuration(uint8_t base_address)
 
   cycled_write_operation((ARMSID_W3 + base_address),ARMSID_F,6); /* $1f -> 0x46 'F' */
   // sleep_us(10);
-  cycled_write_operation((ARMSID_W2 + base_address),ARMSID_F,6); /* $1e -> 0x49 'I' */
+  cycled_write_operation((ARMSID_W2 + base_address),ARMSID_I,6); /* $1e -> 0x49 'I' */
   // sleep_us(10);
   sleep_ms(2);
 
@@ -416,7 +414,7 @@ void read_armsid_configuration(uint8_t base_address)
 
   cycled_write_operation((ARMSID_W3 + base_address),ARMSID_U,6); /* $1f -> 0x55 'U' */
   // sleep_us(10);
-  cycled_write_operation((ARMSID_W2 + base_address),ARMSID_F,6); /* $1e -> 0x49 'I' */
+  cycled_write_operation((ARMSID_W2 + base_address),ARMSID_I,6); /* $1e -> 0x49 'I' */
   // sleep_us(10);
 
   sleep_ms(10);
@@ -428,7 +426,7 @@ void read_armsid_configuration(uint8_t base_address)
 
   cycled_write_operation((ARMSID_W3 + base_address),ARMSID_H,6); /* $1f -> 0x48 'H' */
   // sleep_us(10);
-  cycled_write_operation((ARMSID_W2 + base_address),ARMSID_F,6); /* $1e -> 0x49 'I' */
+  cycled_write_operation((ARMSID_W2 + base_address),ARMSID_I,6); /* $1e -> 0x49 'I' */
   // sleep_us(10);
 
   sleep_ms(10);
@@ -459,34 +457,47 @@ void read_sidemu_configuration(uint8_t base_address)
 }
 
 /**
- * @brief Set the sidemu sidtype
+ * @brief Set SID type of a SIDEmu through the clone gate
+ * @note Finds enabled socket SID slot at base_address and calls
+ *       clone_request_sidtype() with the chip default variant. The gate
+ *       refuses anything but a configured and probed SIDEmu, verifies
+ *       readback and updates RAM board config only, no save. Refuses
+ *       while clone_cmd_busy() reports busy.
  *
- * @param uint8_t base_address
- * @param uint8_t type
+ * @param uint8_t base_address configured address of the SID slot
+ * @param uint8_t type model index 0 = 6581, 1 = 8580, other values refused
  */
 void set_sidemu_sidtype(uint8_t base_address, uint8_t type)
-{ /* TODO: Finish */
-  usSID("SIDEmu enable config mode\n");
-  /* Enable config mode */
-  cycled_write_operation((SIDEMU_CFG_OFFSET + base_address),SIDEMU_CMD_1,6); /* #66 */
-  clockcycle_delay(SIDEMU_WAIT_CYCLES);
-  cycled_write_operation((SIDEMU_CFG_OFFSET + base_address),SIDEMU_CMD_2,6); /* #69 */
-  clockcycle_delay(SIDEMU_WAIT_CYCLES);
-
-  usSID("SIDEmu write command #$%02x without result\n", type);
-  /* Command without result :) */
-  cycled_write_operation((SIDEMU_CFG_OFFSET + base_address),SIDEMU_OFFS_CMD,6); /* #$ff */
-  clockcycle_delay(SIDEMU_WAIT_CYCLES);
-  cycled_write_operation((SIDEMU_CFG_DATA + base_address),type,6); /* type */
-  clockcycle_delay(SIDEMU_WAIT_CYCLES);
-
-  usSID("SIDEmu disable config mode\n");
-  /* Disable config mode */
-  cycled_write_operation((SIDEMU_CFG_OFFSET + base_address),SIDEMU_CMD_1,6); /* #66 */
-  clockcycle_delay(SIDEMU_WAIT_CYCLES);
-  cycled_write_operation((SIDEMU_CFG_OFFSET + base_address),SIDEMU_CMD_3,6); /* #96 */
-  clockcycle_delay(SIDEMU_WAIT_CYCLES);
-
+{
+  if (clone_cmd_busy()) {
+    usERR("SIDEmu type refused: board busy\n");
+    return;
+  }
+  if (type > 1) {
+    usERR("SIDEmu type %u refused, use 0 = 6581 or 1 = 8580\n", type);
+    return;
+  }
+  SIDType sidtype = ((type == 1) ? SID_8580 : SID_6581);
+  Socket *socks[2] = { &usbsid_config.socketOne, &usbsid_config.socketTwo };
+  for (uint8_t s = 0; s < 2; s++) {
+    Socket *sock = socks[s];
+    if (!sock->enabled || (sock->chiptype != CHIP_SIDEMU)) continue;
+    uint8_t sid_idx;
+    if (sock->sid1.addr == base_address) {
+      sid_idx = 0;
+    } else if (sock->dualsid && (sock->sid2.addr == base_address)) {
+      sid_idx = 1;
+    } else {
+      continue;
+    }
+    CloneResult res;
+    CloneStatus st = clone_request_sidtype(s, sid_idx, sidtype, CLONE_VARIANT_DEFAULT, &res);
+    if (st != CLONE_OK) {
+      usERR("SIDEmu @ $%02x type %u not applied: %d\n", base_address, (unsigned)sidtype, (int)st);
+    }
+    return;
+  }
+  usERR("SIDEmu type refused: no SIDEmu socket at $%02x\n", base_address);
   return;
 }
 

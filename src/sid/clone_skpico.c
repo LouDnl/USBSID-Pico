@@ -30,6 +30,7 @@
 #include <config.h>
 #include <config_logging.h>
 #include <clone_skpico_defs.h>
+#include <clone_skpico.h>
 
 
 /* Init local variables */
@@ -221,6 +222,8 @@ void read_skpico_configuration_noexit(uint8_t base_address, uint8_t profile)
   init_skpico_configmode(base_address);
 
   is_u64fw = read_skpico_version(base_address);
+  /* Remember firmware line of the socket, RAM only */
+  clone_skpico_line_store(base_address, is_u64fw);
 
   /* Extend config mode */
   // sleep_us(10);
@@ -325,7 +328,7 @@ void auto_update_skpico_clock(uint8_t base_address, uint8_t profile)
 
   /* Default & and fallback */
   if (skpico_config[2] != 1) skpico_config[2] =   1;  /* Re-enable register read */
-  if (is_u64fw) skpico_config[11] =  14;  /* fmopl volume default */
+  // if (is_u64fw) skpico_config[11] =  14;  /* fmopl volume default */
   // skpico_config[12] =  7;  /* panning in the middle */
   // skpico_config[58] =  7;  /* balance in the middle */
   // skpico_config[61] =  1;  /* digidetect always on */
@@ -376,4 +379,84 @@ void auto_update_skpico_clock(uint8_t base_address, uint8_t profile)
   // read_skpico_configuration(base_address, profile);
 
   return;
+}
+
+/**
+ * @brief Leave config mode with $1f $FD, no reset
+ *
+ * @param uint8_t base_address
+ */
+static void leave_skpico_configmode(uint8_t base_address)
+{
+  /* Leave config mode, its $1d $FB exit may reset the chip */
+  cycled_write_operation((0x1f + base_address), 0xfd, 6);
+
+  return;
+}
+
+/**
+ * @brief Read one profile config in a config mode session of its own
+ * @note Leaves config mode with $1f $FD, never sends the $1d $FB exit.
+ *       No logging inside the session, config mode lapses after about
+ *       1/40 s without a config access. With is_u64 set it reads the
+ *       version and stores socket firmware line for CLONE_CAPS.
+ *
+ * @param uint8_t base_address first SID address of the chip
+ * @param uint8_t profile
+ * @param uint8_t *cfg buffer of SKPICO_CFG_SIZE bytes, receives the config
+ * @param bool *is_u64 may be NULL to skip the version read, true on
+ *        Ultimate64 firmware
+ */
+void skpico_session_read(uint8_t base_address, uint8_t profile, uint8_t *cfg, bool *is_u64)
+{
+  bool log_prev = sid_logging;
+  sid_logging = false;
+
+  init_skpico_configmode(base_address);
+  extend_skpico_configmode(base_address);
+  if (is_u64 != NULL) {
+    *is_u64 = read_skpico_version(base_address);
+  }
+  extend_skpico_configmode(base_address);
+  read_skpico_profile_config(base_address, profile);
+  leave_skpico_configmode(base_address);
+
+  sid_logging = log_prev;
+  memcpy(cfg, skpico_config, SKPICO_CFG_SIZE);
+  if (is_u64 != NULL) clone_skpico_line_store(base_address, *is_u64);
+
+  return;
+}
+
+/**
+ * @brief Write one profile config and apply it in a config mode session
+ * @note Refuses a buffer with a byte of $FA or higher, the chip treats
+ *       such $1d writes as commands. Leaves config mode with $1f $FD.
+ *
+ * @param uint8_t base_address first SID address of the chip
+ * @param uint8_t profile
+ * @param const uint8_t *cfg buffer of SKPICO_CFG_SIZE bytes
+ * @param bool store false applies in RAM ($1d $FE), true also writes flash ($1d $FF)
+ * @return true when session ran, false when the buffer was refused
+ */
+bool skpico_session_write(uint8_t base_address, uint8_t profile, const uint8_t *cfg, bool store)
+{
+  for (int i = 0; i < SKPICO_CFG_SIZE; i++) {
+    if (cfg[i] >= SKPICO_CFG_CMD_MIN) return false;
+  }
+  memcpy(skpico_config, cfg, SKPICO_CFG_SIZE);
+
+  init_skpico_configmode(base_address);
+  extend_skpico_configmode(base_address);
+  write_skpico_profile_config(base_address, profile);
+  if (store) {
+    save_skpico_config(base_address);
+    /* Let the flash write finish, verify on board */
+    sleep_ms(SKPICO_FLASH_WAIT_MS);
+  } else {
+    update_skpico_config(base_address);
+  }
+  leave_skpico_configmode(base_address);
+
+  return true;
 }

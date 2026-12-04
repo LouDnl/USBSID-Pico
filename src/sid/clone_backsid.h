@@ -31,6 +31,9 @@
   extern "C" {
 #endif
 
+/* Project includes required for this header */
+#include <clone_chip.h>
+
 
 /* Registers */
 #define BACKSID_REG  0x1b /* Register select index */
@@ -57,6 +60,10 @@
 static const char * backsid_filters[] = {
   "6581", "MIXED", "8580"
 };
+
+
+/* Ops table from clone_backsid.c */
+extern const CloneOps clone_ops_backsid;
 
 
 #ifdef __cplusplus

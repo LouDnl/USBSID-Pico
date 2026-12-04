@@ -31,6 +31,9 @@
   extern "C" {
 #endif
 
+/* Project includes required for this header */
+#include <clone_chip.h>
+
 
 #define ARMSID_R1   0x1b /* 27 */
 #define ARMSID_R2   0x1c /* 28 */
@@ -46,6 +49,14 @@
 #define ARMSID_F    0x46 /* 'F' */
 #define ARMSID_U    0x55 /* 'U' */
 #define ARMSID_V    0x56 /* 'V' */
+#define ARMSID_E    0x45 /* 'E', set command */
+
+#define ARMSID_MODE_6581    0x36 /* '6' */
+#define ARMSID_MODE_8580    0x38 /* '8' */
+
+#define ARMSID_CFG_WAIT_MS  10   /* Wait after entering config mode */
+#define ARMSID_QRY_WAIT_MS  2    /* Wait before a query answer read */
+#define ARMSID_SET_WAIT_MS  10   /* Wait after a set command */
 
 #define ARMSID_ID1  0x4e /* 'N' */
 #define ARMSID_ID2  0x4f /* 'O' */
@@ -87,6 +98,11 @@
 /* Socket 2 with ARM2SID */
 /* Read 1 $00 $4E $4F $53 $49 $44 ~ ARMSID identify */
 /* Read 2 $00 $4E $4C $53 $49 $49 ~ ARM2SID identify */
+
+/* Ops table from clone_armsid.c */
+extern const CloneOps clone_ops_armsid;
+extern const CloneOps clone_ops_arm2sid;
+
 
 #ifdef __cplusplus
   }
