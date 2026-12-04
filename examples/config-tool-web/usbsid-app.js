@@ -2424,7 +2424,7 @@ function updateConfTabVisibility() {
   /* Config tab is shown whenever a WebUSB mode is selected
    * Needs an open device, which avoids auto-connect timing races. */
   const tab = document.querySelector('.c64-tab[data-tab="config"]');
-  const panel = document.getElementById('panel-regs');
+  const panel = document.getElementById('panel-config');
   const show = (_emulator === 'webusb' || _emulator === 'usplayer' ||
                _emulator === 'usplayer-serial' || _emulator === 'sendsid');
   if (tab)   tab.style.display   = show ? '' : 'none';
