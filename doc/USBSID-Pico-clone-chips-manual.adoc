@@ -1,0 +1,702 @@
+= *USBSID-Pico clone SID chip manual*
+:author: LouD
+:description: This document explains how to use and configure clone SID chips in the USBSID-Pico sockets
+:url-repo: https://www.github.com/LouDnl/USBSID-Pico
+:revdate: {localdate}
+:hide-uri-scheme:
+:toc:
+:toclevels: 4
+:toc-placement!:
+
+Author: {author} - generated on {revdate}
+
+toc::[]
+[%always]
+<<<
+
+== Disclaimer
+include::disclaimer.adoc[]
+
+== About this manual
+This manual covers clone SID chips in both USBSID-Pico sockets: what the board supports per chip, wiring for two SIDs in one socket, and how to read and change chip settings. +
+See the `USBSID-Pico-firmware-manual` for general board configuration.
+
+Requirements:
+
+* A firmware with the clone chip commands.
+* The commandline configuration tool `cfg_usbsid` with its `--clone-` options, or a USBSID-Configtool build with clone chip screens.
+
+Socket numbers and SID numbers are 1 based. `S` is the socket (`1` or `2`), `N` is a SID in that socket (`1` or `2`).
+
+== Test status
+Only reading is tested on hardware. Changing settings (SID type changes, setting writes, sync and the chip flash saves) is not tested on hardware. Use these functions with care and verify each result.
+
+== Warnings
+
+=== Socket voltage (PCB revision v1.5)
+* The board selects `12v` only for a socket with chip type `MOS` and SID type `6581`. A socket with a clone chip type does not get `12v`.
+* A clone that detection does not recognize counts as a real (`MOS`) SID. Verify the chip type and SID type of each socket before you confirm a configuration.
+* Failure to verify might damage or kill your SID chips.
+* With `Disable socket detection on boot` active the board applies a saved configuration's voltage without a detection run.
+* Clone commands never write or save the SID type of a `MOS` or `Unknown` socket.
+
+For PCB revisions v1.0 and v1.3 see your board's PCB manual for voltage selection.
+
+=== Configuration confirmation (PCB revision v1.5)
+While a configuration awaits confirmation, the clone commands answer busy and no settings can be read or changed. Read the configuration, verify it, then confirm it:
+
+[source,bash]
+----
+cfg_usbsid -r
+cfg_usbsid -ack
+----
+
+An auto detection run also leaves the clone commands busy until its configuration is confirmed.
+
+=== Flash writes
+Flash memory wears with each write. The following actions write to flash on a chip:
+
+* `--clone-sync` on a SIDKick-pico or SIDEmu.
+* A change of the board clock rate with a SIDKick-pico in a socket. The board writes a full chip profile to chip flash, live setting changes included.
+* A SID type change on a BackSID. The chip stores this type itself.
+* `cfg_usbsid -skpico -w` on a SIDKick-pico.
+
+Do not run `--clone-sync` per tune or per boot. Supported SID players change the clock rate on their own. The board setting `Clock rate locked` blocks these change requests.
+
+=== FPGASID flash mode
+The board and its configuration tools never use FPGASID flash mode. A wrong flash sequence can damage the FPGA configuration. Use the chip maker's tool to store FPGASID settings.
+
+=== While music plays
+Do not change chip settings while a tune plays. Stop all players and other tools that send data to the board.
+
+== Overview
+
+[cols="3,2,3,3,4",options="header"]
+|===
+|Chip |SIDs per socket |SID types |Keeps a type change |Settings besides the type
+|SIDKick-pico, regular firmware |1 or 2 |SID 1: `6581`, `8580`. SID 2: `6581`, `8580`, `FMOpl` |After `--clone-sync` |Volume, digiboost, panning, balance, digi detect
+|SIDKick-pico, Ultimate64 firmware |1 or 2 |SID 1 and 2: `6581`, `8580` |After `--clone-sync` |As regular, plus SFX/FM volume and SID 2 off or pseudo stereo
+|ARMSID |1 |`6581`, `8580` |No |Filters
+|ARM2SID |1 or 2 |`6581`, `8580` |No |Filters
+|FPGASID |1 or 2 |`6581`, `8580` |No |Per SID model details, voices, LEDs, output mode
+|PDsid |1 |`6581`, `8580` |No save available |None
+|SIDEmu |1 |`6581`, `8580` with model variants |After `--clone-sync` |Oscillators, EXT IN, filter, LEDs, speech, pot smoothing
+|BackSID |1 |`6581`, `8580` |Yes, at once |None
+|===
+
+`8580` DigiBoost is available on the SIDKick-pico only.
+
+== Sockets and wiring
+
+=== One or two SIDs per socket
+A socket holds one chip. SIDKick-pico, FPGASID and ARM2SID can provide two SIDs in one socket. ARMSID, PDsid, SIDEmu and BackSID provide one SID.
+
+Two SIDs in one socket need:
+
+. The socket chip type set to its clone chip.
+. The socket setting `Dualsid` enabled.
+. The `A5` address line connected to that chip.
+. A chip that is configured to answer for the second SID.
+
+=== The A5 address line
+The board has `A5` header pins for clone chips with a second SID. There is one pin per socket, both connect to the same GPIO pin. See your board revision's PCB manual for the pin location. +
+Connect a chip's second SID address input to the `A5` pin of its socket with a wire. Disconnect the board from power before you connect wires.
+
+A socket's second SID sits `$20` above its first SID, which is the C64 `$D420` step.
+
+=== Enable dualsid
+Auto detection enables dualsid for SIDKick-pico, FPGASID and ARM2SID. To set it by hand for socket 1, apply and save:
+
+[source,bash]
+----
+cfg_usbsid -w -sock 1 -ds 1 -a -s
+cfg_usbsid -r
+----
+
+With socket change detection on (PCB revision v1.5), a saved dualsid setting that differs from the detection result asks for confirmation at boot.
+
+=== Addresses and socket modes
+With default addressing the first SID of socket 1 is at `$00`. Socket 2 follows at `$20`, or at `$40` when socket 1 holds two SIDs. Presets and the flipped and mixed modes change these addresses. `cfg_usbsid -r` shows the current setup.
+
+Clone commands take each chip address from the board's socket setup, `S` stays a physical socket number in flipped and mixed modes. Reading socket 1 SID 1 with the socket setting `Flipped` on works (address `$20` with one SID per socket). Writes in these modes are not tested.
+
+Mirrored sockets (`Socket Two Act as One`) refuse all clone type changes and all setting access: a write to a mirrored socket reaches both sockets and both chips.
+
+=== Detection
+The board identifies ARMSID, ARM2SID, FPGASID, BackSID, SIDKick-pico, SIDEmu and PDsid. Run an auto detection after you change a chip:
+
+[source,bash]
+----
+cfg_usbsid -auto
+----
+
+* PDsid, ARMSID, ARM2SID, SIDEmu and SID 1 of a SIDKick-pico report their own SID type.
+* FPGASID, BackSID and SID 2 of a SIDKick-pico are typed with a waveform test.
+
+== Commandline tool
+
+=== Commands
+
+[cols="3,4",options="header"]
+|===
+|Option |Function
+|`--clone-caps [S [N]]` |Show chip, SID types, variants, persistence and flags. Without arguments it lists all four SID positions.
+|`--clone-keys [CHIP]` |List the setting keys and values. Needs no board.
+|`--clone-get S N [KEY]` |Read settings, printed as `KEY=VALUE` lines. Without a key, or with `all`, it reads each readable key. Several keys are allowed.
+|`--clone-set S N KEY=VALUE` |Change settings. Several pairs are allowed.
+|`--clone-set-type S N TYPE [VARIANT]` |Change the SID type of a chip and of its board configuration in memory.
+|`--clone-sync [MASK]` |Push board SID types to chips, run each chip save, save the board configuration.
+|`--clone-dry-run` |Modifier for get, set, set-type and sync. Prints what would be sent and sends nothing.
+|`--clone-chip NAME` |Chip name for the keys. Together with `--clone-dry-run`, get and set need no board.
+|===
+
+Chip names: `pdsid`, `armsid`, `arm2sid`, `skpico`, `sidemu`, `fpgasid`, `backsid`. +
+`cfg_usbsid -h clone` prints the built in help.
+
+=== Read capabilities and settings
+
+[source,bash]
+----
+cfg_usbsid --clone-caps
+cfg_usbsid --clone-caps 1 2
+cfg_usbsid --clone-keys skpico
+cfg_usbsid --clone-get 1 1 all
+cfg_usbsid --clone-get 1 1 fw-version
+----
+
+`--clone-caps` answers from the board configuration. It does not probe the chip.
+
+Before a get or set the tool checks socket chip type, configuration confirmation, socket mode and chip identity. A BackSID has no identity check. A raw read waits 500 ms at most for its reply. Press `Ctrl+C` once to stop after its current step, twice to end the tool.
+
+=== Change a SID type
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 1 8580
+cfg_usbsid --clone-set-type 1 2 8580 digiboost
+cfg_usbsid --clone-set-type 1 1 6581 r4
+----
+
+* `TYPE` is `6581`, `8580` or `fmopl` (or `3`, `2`, `4`).
+* `VARIANT` is `0` (chip default) to `7`, or a name: `digiboost`, `r2`, `r3`, `r4`, `r4ar`, `r5`, `custom1`, `custom2`, `custom3`.
+
+The board probes a chip, reads its running type, changes it and reads it back. On a readback mismatch it restores the previous chip state. Only a successful change updates the SID type in board configuration. Chip type, socket enable and dualsid never change. Do not set clone SID types with `-w`.
+
+=== Change settings
+
+[source,bash]
+----
+cfg_usbsid --clone-set 1 1 filter-8580-central=6khz
+cfg_usbsid --clone-set 1 1 osc2=off pot-smoothing-x=5
+----
+
+* A value is a name or a number. For a key with names, a number is a name's index, starting at `0`.
+* Keys that change a SID type (`type`, `model`, `sid1-type`, `sid2-type`, `sidS-quick-type`, `filter`) use the same checked type change as `--clone-set-type`. The type change runs first.
+* Other keys are written to the chip, read back and reported as `verified`, `unverified (no readback)` or `MISMATCH`. A mismatch is not restored automatically.
+* Read only keys are refused.
+
+=== Save with sync
+
+[source,bash]
+----
+cfg_usbsid --clone-sync 1
+cfg_usbsid --clone-sync
+cfg_usbsid --clone-set-type 1 1 8580 --clone-sync 1
+----
+
+`MASK` bit 0 selects socket 1, bit 1 selects socket 2. `0` or no value selects both.
+
+Sync does the following per selected socket:
+
+. Pushes each SID type of the board configuration to its chip. A SID that already reports the type stays untouched.
+. Runs the chip save on a SIDKick-pico or SIDEmu. This save stores current chip settings, live changes included.
+. Saves the board configuration, when at least one SID succeeded.
+
+Use `--clone-sync`, not `-s`, to store clone SID type changes. The `-s` option saves board configuration only.
+
+Sync answers busy while the board holds an unsaved chip type, or an unsaved SID type of a `MOS` or `Unknown` socket. Save or confirm the configuration first.
+
+[IMPORTANT]
+====
+A selected socket with one SID reports `socket or SID slot is disabled or absent` for SID 2. A SID that the socket configuration lacks (disabled socket, no second SID, type `N/A`) does not count as a failure. A failed SID, or an enabled selected socket without a clone chip, ends with exit code `1`. A run in which no SID reports `OK` ends with `1` too and prints `Nothing synced`. Read the status line of each SID.
+====
+
+=== Dry run
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 2 8580 --clone-dry-run
+cfg_usbsid --clone-sync 1 --clone-dry-run
+cfg_usbsid --clone-get 1 1 all --clone-dry-run --clone-chip armsid
+cfg_usbsid --clone-set 1 1 filter-8580-central=6khz --clone-dry-run --clone-chip armsid
+----
+
+A dry run of get or set without a board assumes register values. With a board, the `--clone-chip` name must match that socket's chip type.
+
+=== Exit codes
+
+[cols="1,6",options="header"]
+|===
+|Code |Meaning
+|`0` |Done.
+|`1` |Failure: firmware status is not OK, the board is busy, no reply arrived, or a chip session or verify failed.
+|`2` |Refused by the tool or bad argument. The refused step sends no setting change.
+|===
+
+A failing clone option ends the run, later options are not executed. A `--clone-caps` listing of absent SIDs ends with `0`. With both `S` and `N` given, a status other than OK ends with `1`. Warnings are printed on error output and do not stop the command.
+
+=== Firmware status messages
+
+[cols="1,6",options="header"]
+|===
+|Status |Meaning
+|`0` |OK
+|`1` |Invalid argument (socket, SID, type or variant)
+|`2` |Not a clone: the socket holds a real, unknown or unsupported chip
+|`3` |The chip cannot do this type, SID, variant or action
+|`4` |The live probe found another chip than configured
+|`5` |Chip readback differs, the previous state is restored
+|`6` |Chip sequence failed
+|`7` |Board is busy
+|`8` |Socket or SID slot is disabled or absent
+|===
+
+The board is busy while a configuration awaits confirmation, during a detection or another heavy bus operation, after a SID test until `-stoptests`, while SIDs are in reset or paused, and while an onboard player or emulator runs.
+
+== USBSID-Configtool
+The https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] shows chip type and dualsid setting per socket on its `SOCKETS` screen. Builds with the clone chip screens add one entry per chip: `FPGASID`, `ARMSID`, `ARM2SID`, `PDSID`, `SKPICO`, `BACKSID` and `SIDEMU`.
+
+[cols="2,5",options="header"]
+|===
+|Control |Function
+|`Select socket` |Choose a socket when both hold the same chip.
+|`SID 1 type`, `SID 2 type` |Show the board type, choose a type and variant. `APPLY` changes the chip and its board configuration.
+|`SYNC CHIPS TO BOARD` |Same as `--clone-sync` for the selected socket, with a confirmation dialog.
+|`REFRESH` |Read the capabilities again.
+|`READ` |Read the chip settings.
+|`APPLY LIVE` |Write the changed settings. Shown on chips with writable settings.
+|`REVERT` |Drop changes that are not applied.
+|===
+
+The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID` screen adds `DIAGNOSTICS` and `STORED SLOTS` (read only). The `SKPICO` screen shows settings and warnings that match a chip's firmware.
+
+== Saved and lost at power off
+
+[cols="3,4,4",options="header"]
+|===
+|Chip |Live until power off |Stored
+|SIDKick-pico |Type and setting changes |`--clone-sync` and a board clock rate change write the chip profile to flash
+|SIDEmu |Model and setting changes |`--clone-sync` writes the chip configuration to flash
+|ARMSID, ARM2SID |Type and filter changes |Nothing. The board never uses a chip flash save
+|FPGASID |All changes |Nothing
+|PDsid |Type change, treated as not stored |The chip has no save command
+|BackSID |- |The chip stores its type at once, board configuration is saved with it
+|===
+
+For the board configuration:
+
+* `--clone-set-type` changes the SID type in board memory. On a BackSID it also saves.
+* `--clone-sync` saves board configuration for each chip in the table, including ones that store nothing. After a power cycle such a chip runs its own stored setting.
+* With socket change detection on (PCB revision v1.5), the board applies a clone SID type found at boot without confirmation.
+* Without it, run `cfg_usbsid -auto` to bring board configuration in line with the chips.
+
+The type change output prints `volatile until --clone-sync` for SIDKick-pico and SIDEmu. For ARMSID, ARM2SID, FPGASID and PDsid it prints `reverts on power cycle`: sync does not store the setting in these chips.
+
+== SIDKick-pico
+The SIDKick-pico has two firmware lines: regular (C64) and Ultimate64. The `fw-version` key of an Ultimate64 firmware shows a `U` before `DAC64` or `PWM64`, for example `/UDAC64` or `/UPWM64`. All keys use configuration profile 0 of the chip. The board writes that whole profile with each setting change.
+
+For get and set the `N` argument is ignored, a key name selects its SID. For `--clone-set-type`, `N` selects the SID.
+
+=== Regular firmware
+
+==== Wiring and second SID
+Connect `A5` to the chip. The second SID answers on its chip's IO pin setting, which has to be `A5`. A freshly flashed chip holds `CS`.
+
+With dualsid on a socket, the board sets `A5` with each SID type change and with `--clone-sync`. A type change keeps it in chip memory until power off, `--clone-sync` stores it in the chip flash. The chip applies it without a restart (public SIDKick-pico source, not tested on hardware). A freshly flashed chip needs one of these once:
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 2 8580
+cfg_usbsid --clone-sync 1
+----
+
+The `--clone-set` option does not offer this setting (`sid2-address` is refused). The tool's older SIDKick-pico mode also sets it:
+
+[source,bash]
+----
+cfg_usbsid -skpico -w 0 -io 1
+----
+
+The chip's second SID type can still be `none`. Set a type with `--clone-set-type 1 2 8580`, or add `-s2 0` (`6581`) or `-s2 1` (`8580`) to the command above.
+
+[WARNING]
+====
+This command writes the chip flash. Panning and balance keep the chip's values. Digi detect keeps its value unless `-dd` sets it. The command turns register read on and resets an invalid clock speed value to PAL. `-skpico` must be the first option. It addresses `$00` by default, add `-addr 40` (hexadecimal address of the first SID in a socket) for a chip at another address.
+====
+
+==== FMOpl wiring
+On regular firmware `FMOpl` is the chip's second SID. The board `FMOpl` setting has to match: set that socket's second SID to `FMOpl`. The first SID of a socket cannot hold `FMOpl`.
+
+The SID type setting (`-sid1`) and board FMOpl setting refuse `FMOpl` on a SIDKick-pico socket's first SID with a log line. The configuration stays as it was, reply bytes do not change. Detection skips the `FMOpl` probe on that SID. A socket with SID 1 typed `FMOpl` that gets chip type `SKPico` by command or detection, or a saved configuration of this kind at apply, gets SID 1 set to `Unknown` with a log warning. SID 2 stays as it is. The change stays in memory until a configuration save.
+
+`FMOpl` needs:
+
+* Dualsid enabled on the socket.
+* A chip's `A5/A6` pad connected to the `A5` pin of its socket.
+* IO pin setting `A5`, set by the board (see Wiring and second SID).
+
+A freshly flashed chip holds `CS`. The type change sets `FMOpl` and `A5` in one write, `--clone-sync` stores both in chip flash:
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 2 fmopl
+cfg_usbsid --clone-sync 1
+----
+
+The chip takes its `FMOpl` address port at `+$20` and data port at `+$30` from its socket's first SID address (public SIDKick-pico source, firmware 0.22).
+
+==== SID types
+* SID 1: `6581`, `8580`, `8580` DigiBoost.
+* SID 2: `6581`, `8580`, `8580` DigiBoost, `FMOpl`.
+* `none` and `fm-passive` are shown when read and cannot be set.
+* A SID 1 set to `none` in its chip reads as unknown, and the board refuses to change it. Use the tool's SIDKick-pico mode or a tool from its chip maker.
+
+One SID on the board holds `FMOpl`, a second request is refused. A change to or from `FMOpl` updates the board FMOpl routing at once, without a save.
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 1 8580
+cfg_usbsid --clone-set-type 1 2 fmopl
+cfg_usbsid --clone-set 1 1 sid1-type=8580-digiboost sid1-volume=10
+----
+
+=== Ultimate64 firmware
+
+==== Wiring and second SID
+Two SIDs in one socket are supported with this firmware. Connect `A5` to the chip. The second SID address is fixed to `A5`, there is no address setting. Auto detection enables dualsid.
+
+Two SIDs need the `A5` wire only. The `A8/IO` pad (second socket chip select) is needed for `FMOpl` (SID plus FM) only. This holds for Ultimate64 option `Ext DualSID Range Split` set to `A5` (second SID at `$D420`): a split on `A8` (`$D500`) uses the `A8/IO` pad for a second SID as well. This statement follows the readme and public source (firmware 0.22) and is not tested on hardware.
+
+[IMPORTANT]
+====
+On PCB revision v1.5, a socket with this firmware that is saved with dualsid off counts as a dualsid change at boot after the USBSID-Pico firmware update. Verify and confirm the configuration once. With socket change detection on, keeping dualsid off asks for confirmation again, because detection reports two SIDs.
+====
+
+==== SID 2 type
+`sid2-type` selects the second SID. The chip default is `none`.
+
+[cols="1,2,4",options="header"]
+|===
+|Value |Name |How it is set
+|`0` |`6581` |Type change, board configuration updated
+|`1` |`8580` |Type change, board configuration updated
+|`2` |`8580-digiboost` |Type change, board configuration updated
+|`3` |`none` |Chip profile only
+|`4` |`6581-pst` |Chip profile only, pseudo stereo
+|`5` |`8580-pst` |Chip profile only, pseudo stereo
+|`6` |`8580-boost-pst` |Chip profile only, pseudo stereo
+|===
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 2 8580
+cfg_usbsid --clone-set 1 1 sid2-type=6581
+cfg_usbsid --clone-set 1 1 sid2-type=6581-pst
+----
+
+[WARNING]
+====
+* With `sid2-type` `none` and dualsid on, writes at `+$20` likely reach SID 1. Set a SID 2 type of `0` to `2`.
+* Pseudo stereo in one socket uses one output channel only.
+* A `none` or pseudo stereo setting changes the chip profile only. The board keeps its SID 2 type. `--clone-sync` on a dual SID socket writes the board type over this setting.
+====
+
+==== FMOpl
+`FMOpl` is not available. This firmware needs the SIDKick-pico `A8/IO` pad for FM: this chip takes an access with its chip select high and `A8/IO` low as an FM access, and a pad left open (pulled high) never triggers it. Per its readme, this pad connects to the second SID socket's chip select. A second socket adapter carries a chip select and an address only and is not detected as a chip (see Known limitations), and the board does not wire this pad. The request is refused with exit code `2` or `1`.
+
+=== Settings
+
+[cols="3,2,5",options="header"]
+|===
+|Key |Values |Remarks
+|`sid1-type` |`6581`, `8580`, `8580-digiboost` |Type key
+|`sid2-type` |See above |Type key, SID 2
+|`sid1-digiboost`, `sid2-digiboost` |`0` to `15` |
+|`sid1-volume`, `sid2-volume` |`0` to `14` |
+|`fm-volume` |`0` to `14` |Ultimate64 firmware only, SFX/FM volume
+|`panning`, `balance` |`0` to `14` |
+|`digidetect` |`off`, `on` |
+|`clockspeed` |`985248`, `1022727`, `1023440` |Read only, set by the board
+|`register-read` |`off`, `on` |Read only, kept on by the board
+|`trigger`, `pot-filter` |Raw byte |Read only
+|`fw-version` |Text |Read only
+|===
+
+[source,bash]
+----
+cfg_usbsid --clone-get 1 1 all
+cfg_usbsid --clone-set 1 1 sid2-volume=7 fm-volume=5
+----
+
+The second command applies to Ultimate64 firmware. The regular firmware refuses `fm-volume`.
+
+== ARMSID
+One SID per socket, `N` is `1`. No extra wiring.
+
+* SID types: `6581` and `8580`. The chip's automatic mode is not offered.
+* A type change stays in chip memory. The board never uses a chip flash save.
+* Filter changes go to chip memory and are lost at power off. Each filter change writes all four filter values.
+
+[cols="3,6",options="header"]
+|===
+|Key |Values
+|`type` |`6581`, `8580`
+|`filter-6581-strength` |`follin-`, `follin`, `follin+`, `galway-`, `galway`, `galway+`, `average-`, `average`, `average+`, `strong-`, `strong`, `strong+`, `extreme-`, `extreme`, `extreme+`
+|`filter-6581-lowest` |`150hz`, `215hz`, `310hz`
+|`filter-8580-central` |`12khz`, `10khz`, `8khz`, `6khz`, `5khz`, `4khz`, `3khz`
+|`filter-8580-lowest` |`30hz`, `45hz`, `70hz`, `100hz`, `150hz`, `220hz`, `330hz`
+|`fw-version` |Read only
+|===
+
+[source,bash]
+----
+cfg_usbsid --clone-get 1 1 all
+cfg_usbsid --clone-set-type 1 1 6581
+cfg_usbsid --clone-set 1 1 filter-6581-strength=average
+----
+
+== ARM2SID
+
+=== Channels and wiring
+`N` `1` is the left channel at a socket's first SID address. `N` `2` is the right channel at its second SID address and needs dualsid on that socket.
+
+The second channel connects through a wire or through an ARM2SID second socket adapter. The read only key `connection` shows a chip's pin connection: `wire` or `socket`. Follow the chip maker's documentation for both. The board places a socket's second SID at `+$20`. The chip map key for `$D420` is `map1`, read it to check right channel setup.
+
+When detection finds an ARM2SID in both sockets, socket 2 gets one SID. Three SIDs is the maximum for this combination.
+
+==== Second socket adapter
+The chip maker's quick installation guide describes this adapter for a computer with two SID sockets:
+
+. Disconnect the power.
+. Place ARM2SID in the primary SID socket and its adapter in a secondary SID socket. Observe the orientation of both boards, a wrong orientation causes damage.
+. Connect both boards with the supplied 5 or 10 cm cable.
+. In the chip maker's ARMSID tester, open address mapping configuration (`M`), set pin connection to `SOCKET` and select content for left and right sockets.
+. Save the setting to chip RAM (`S`) and test it. A save to chip flash (`P`) keeps it after power off.
+
+The chip maker's block scheme shows these adapter connections to its socket. It shows no `A5` or `A8` connection on the adapter.
+
+[cols="1,3",options="header"]
+|===
+|Socket pin |Signal
+|`7` |`R/W2`, adapter socket read and write line, to the ARM2SID
+|`8` |`CS2`, adapter socket chip select, to the ARM2SID
+|`14` |Ground
+|`27` |Right audio from the ARM2SID
+|===
+
+An adapter in socket 2 of the board carries `CS2` and an address only. It does not act on anything and it has no config endpoint. Playback with this adapter in a USBSID-Pico socket is untested.
+
+For a wire connection, the block scheme shows `A5` on pin `5` of a 6 pin ARM2SID connector. Which other wires of this connector the board needs is not documented yet.
+
+==== Roles by mode
+The chip's address map places each role behind a chip select. These tables follow the vendor tester's address mapping page.
+
+* Pin connection `socket`: two slots exist. `SID/1` is `map0` (chip select of socket 1) and `SID/2` is `map4` (`CS2`, the adapter). The other slots read `none`.
+* Pin connection `wire`: `map0` to `map3` are decoded with socket 1 chip select, `map4` to `map7` with the `CS2` line (`IO` wire in vendor guide terms). `map2`, `map3`, `map6` and `map7` need an `A8` line, which the board does not have.
+* The third SID (`sid-m`) exists on pin connection `wire` only, in `map1` or `map2`. `sfx` appears through emulation mode only, the map never stores it.
+
+[cols="1,1,4,2,3",options="header"]
+|===
+|Pin connection |Emulation |Roles and slots |Behind `CS2` |Config endpoint
+|`socket` |`sid` |`map0` is `sid-l` or `sid-r`. `map4` is `none`, `sid-l` or `sid-r`. |`map4` |Socket 1 SID 1
+|`socket` |`sfx` |`map4` is `sfx`. `map0` is shown dimmed, unused. |`sfx` in `map4` |Socket 1 SID 1
+|`socket` |`sfx+sid` |`map0` is `sid-l`, `map4` is `sfx`. |`sfx` in `map4` |Socket 1 SID 1. Socket 2 reads `$00`.
+|`wire` |`sid` |`map0` to `map7` hold `none`, `sid-l` or `sid-r`. `map1` and `map2` can hold `sid-m`. `map0` is never `none`. |`map4` to `map7` |Socket 1 SID 1, SID 2 of socket 1 when `map1` holds a SID role
+|`wire` |`sfx` |`map6` and `map7` are `sfx`. The SID slots are dimmed, unused. |`sfx` in `map6`, `map7` |Socket 1 SID 1
+|`wire` |`sfx+sid` |`map0` is `sid-l`, `map6` and `map7` are `sfx`. The other slots read `none`. |`sfx` in `map6`, `map7` |Socket 1 SID 1
+|===
+
+Tested on hardware: with pin connection `socket` and emulation `sfx+sid`, the chip answers at socket 1 SID 1 and socket 2 reads `$00` instead of identity letter `N`. Each slot's chip select on pin connection `wire`, endpoints of other rows and `sid-m` placement are inferred from vendor sources and untested. The chip select split between `map3` and `map4` is read from vendor guide wiring names. A user report describes a 3 SID setting as two SIDs in socket 1 and the third in socket 2. A vendor example for 3 SIDs places `sid-r` in `map4` and the third SID in `map1` or `map2`. The tool takes each chip select from its slot, not from its role.
+
+==== No config endpoint behind the second socket
+The config endpoint (identity `N`, and `M`, `X`, `L`, `H` and filter queries) answers behind socket 1 chip select only. Whatever the map places behind `CS2` has none:
+
+* The second SID of an adapter (`SID/2`, `map4`) in adapter setup, a third SID in a 3 SID setup behind `CS2`, and `SFX` in place of its right SID.
+* Socket 2 of a board with the adapter, for every `N`.
+
+`--clone-get`, `--clone-set` and `--clone-set-type` for such a target are refused with exit code `2` before any command reaches it. The refused targets are socket 2 and `N` `2` of socket 1 when its slot holds no SID role. The tool reads an address map through socket 1 SID 1 (read only, nothing is written) to name a role:
+
+[source,text]
+----
+Refused: ARM2SID socket 2 has no config endpoint: the map read through socket 1 SID 1
+(pin connection socket, emulation mode sfx+sid) places sfx (map4) on CS2, the chip select
+of the second socket, and an adapter in socket 2 carries only CS2 and an address.
+Configure the chip through socket 1 SID 1, nothing was written
+----
+
+Generic identity failure text stays when the map places no role behind `CS2`, when socket 1 is not an ARM2SID or is off, and when that map cannot be read. A full ARM2SID in socket 2 (its own chip select) is not refused when the map of socket 1 places nothing behind `CS2`. USBSID-Configtool's `ARM2SID` screen shows the same text in place of such a socket's controls. The refusal is covered by unit tests and has not run against a board.
+
+=== SID types and settings
+Each channel has its own SID type, `6581` or `8580`. The ARMSID keys apply, plus these read only keys:
+
+[cols="3,6",options="header"]
+|===
+|Key |Values
+|`emulation` |`sid`, `sfx`, `sfx+sid`
+|`ntsc-fm-ref` |`pal`, `ntsc`
+|`downmix` |`off`, `on`
+|`connection` |`wire`, `socket`
+|`map0` to `map7` |Slots `$D400`, `$D420`, `$D500`, `$D520`, `$DE00`, `$DE20`, `$DF00`, `$DF20`. Values `none`, `sid-l`, `sid-r`, `sfx`, `sid-m`
+|===
+
+Emulation mode and address map cannot be changed with the board tools. Use the chip maker's configurator. Map keys show the stored values. In an SFX mode the tool prints a note when a vendor configurator shows other values.
+
+[IMPORTANT]
+====
+In `sfx` or `sfx+sid` emulation mode the SID 2 channel does not answer. Use `N` `1`.
+====
+
+[source,bash]
+----
+cfg_usbsid --clone-get 1 1 emulation connection map0 map1
+cfg_usbsid --clone-set-type 1 1 6581
+cfg_usbsid --clone-set-type 1 2 6581
+----
+
+Type and filter changes are lost at power off.
+
+== FPGASID
+
+=== Wiring and second SID
+The chip maker's installation manual and pinout sheet list three signals on a supplied three wire cable: `A5` (yellow), `A8` (black) and `/IO1` (red). For two SIDs connect the yellow `A5` wire to a socket's `A5` pin, enable dualsid, and configure its chip for a second SID at `$D420`. The chip maker documents this wiring for a C64 and C128. A board connection for the `A8` and `/IO1` wires is not documented yet. Second SID playback with the `A5` wire alone is untested on hardware.
+
+Board tools do not show or change the live stereo and second SID address setting. The `stored-` keys show bytes of stored slots, stereo byte included. Use the chip maker's tool to change this setting.
+
+SID 2 settings and SID 2 type changes need FPGA revision 7 or higher. Read the revision with `--clone-get 1 1 fpga-rev`.
+
+=== SID types and settings
+`sid1-quick-type` and `sid2-quick-type` select `6581` or `8580`, the same as `--clone-set-type`.
+
+[WARNING]
+====
+A type change sets the filter mode, crunchy DAC, mixed waveforms, register delay and register readback together. It keeps the EXT IN source. Set single keys after the type. Within one `--clone-set` command the type runs first.
+====
+
+In the table `sidS` stands for `sid1` or `sid2`. `N` is ignored for get and set.
+
+[cols="3,4,3",options="header"]
+|===
+|Key |Values |Remarks
+|`sidS-quick-type` |`6581`, `8580` |Type key
+|`sidS-filter` |`6581`, `8580` |Read only
+|`sidS-crunchy-dac` |`6581` (on), `8580` (off) |
+|`sidS-mixed-wave` |`6581`, `8580` |
+|`sidS-reg-delay` |`6581`, `8580` |
+|`sidS-readback` |`bitrot-6581`, `always-value`, `always-00`, `bitrot-8580` |
+|`sidS-extin` |`analog`, `disabled`, `other-sid`, `digifix` |
+|`sidS-digifix` |`-128` to `127` |Write only, audible with EXT IN source `digifix`
+|`sidS-filter-bias` |`-8` to `7` |6581 filter bias
+|`sidS-voices` |`all`, `.23`, `1.3`, `..3`, `12.`, `.2.`, `1..`, `none` |A dot is a muted voice
+|`leds` |`on`, `only-voice`, `only-heart`, `off` |Whole chip
+|`output-mode` |`two`, `one` |Two signals or one mono mix
+|`fpgasid-id`, `cpld-rev`, `fpga-rev`, `pca-rev`, `select-pins` |Raw values |Read only
+|`stored-a-sid1`, `stored-a-sid2`, `stored-b-sid1`, `stored-b-sid2` |Raw bytes |Read only, stored slots
+|===
+
+[source,bash]
+----
+cfg_usbsid --clone-get 1 1 all
+cfg_usbsid --clone-set 1 1 sid1-quick-type=6581 sid1-extin=digifix
+----
+
+All changes are live and lost at power off. The chip loads one of its two stored slots at power up, selected by a jumper on that chip.
+
+== PDsid
+One SID per socket, `N` is `1`. No extra wiring. Use PDsid firmware V171 or newer.
+
+* SID types: `6581` and `8580`.
+* Keys: `type`, and the read only `fw-version`, shown as hex and decimal (`$BF 191`).
+* The chip has no save command. The board treats a type change as lost at power off.
+
+[source,bash]
+----
+cfg_usbsid --clone-get 1 1 all
+cfg_usbsid --clone-set-type 1 1 8580
+----
+
+Switching PDsid type with a long reset hold is a legacy method, the board reads this type from that chip.
+
+== SIDEmu
+One SID per socket, `N` is `1`. No extra wiring.
+
+=== SID types and variants
+
+[cols="2,2,2",options="header"]
+|===
+|Model |SID type |Variant
+|`r2` |`6581` |`1`
+|`r3` |`6581` |`2`
+|`r4` |`6581` |`3`
+|`r4ar` |`6581` |`4`
+|`r5` |`8580` |`1`
+|`custom1`, `custom2`, `custom3` |Core of the custom model |`5`, `6`, `7`
+|===
+
+Variant `0` keeps a running model when it already has the requested type. Otherwise it selects `r2` for `6581` and `r5` for `8580`.
+
+A custom model must be enabled in its chip, and its core must match the SID type. `--clone-set-type` with a custom variant changes board type and model together. `--clone-set` with `model=custom1` works only when the core already matches board SID type.
+
+=== Settings
+
+[cols="3,2,4",options="header"]
+|===
+|Key |Values |Remarks
+|`model` |See above |Type key
+|`osc1`, `osc2`, `osc3` |`off`, `on` |`off` mutes the voice
+|`extin` |`off`, `on` |EXT IN
+|`filter` |`off`, `on` |
+|`leds` |`off`, `on` |
+|`speech` |`off`, `on` |
+|`pot-smoothing-x`, `pot-smoothing-y` |`0` to `15` |
+|`test-signal-bits`, `test-signal-speed`, `output-bias`, `jp1-function`, `jp2-function` |Raw values |Read only, meaning unknown
+|===
+
+[source,bash]
+----
+cfg_usbsid --clone-set-type 1 1 6581 r4
+cfg_usbsid --clone-set 1 1 model=r5 leds=on
+cfg_usbsid --clone-sync 1
+----
+
+Changes stay in chip memory until `--clone-sync` writes them to the chip flash. Custom model curves cannot be edited.
+
+== BackSID
+One SID per socket, `N` is `1`. No extra wiring.
+
+* SID types: `6581` and `8580`, set through the chip's filter type.
+* Keys: `filter`, and the read only `fw-version` and `hw-rev`.
+* The chip stores a type change at once and board configuration is saved with it.
+* A type change takes about 2 seconds.
+* The `mixed` filter type is shown only. The board refuses to change a chip that is set to `mixed`. Select `6581` or `8580` with the chip maker's tool.
+
+[source,bash]
+----
+cfg_usbsid --clone-get 1 1 all
+cfg_usbsid --clone-set-type 1 1 6581
+----
+
+== Known limitations
+* A second socket adapter carries a chip select and an address only and never answers detection. This covers an ARM2SID second SID socket, ARM2SID 3 SID layouts, `SFX` in place of the right SID of an ARM2SID, and SIDKick-pico Ultimate64 `FMOpl` wiring through a second socket's chip select.
+* On PCB revision v1.5 socket auto detection can switch socket 2 off again after a reboot and a re-evaluation of the sockets, because nothing answers there. This is a user report, the firmware has no handling for it.
+* A socket 2 configuration set by hand and saved was reported to hold on a PCB revision v1.3 board. It is not tested on PCB revision v1.5.
+* Clone tools refuse a socket 2 target behind such an ARM2SID adapter: configure that chip through socket 1 (section `ARM2SID`, no config endpoint behind the second socket).
+* Possible future changes, neither is implemented:
+** A per socket adapter setting which marks socket 2 as adapter of the chip in socket 1.
+** Socket detection which keeps an empty socket 2 enabled while socket 1 holds an ARM2SID or a SIDKick-pico.
+
+== Unsupported chips
+* RedipSID: selectable as a chip type, with no detection, SID type change or settings.
+* SwinSID: no chip type. Detection does not identify it and counts it as a real SID. Verify the socket configuration and voltage with care.
+* Other clones and replacements: no SID type change and no settings.
+
+The clone commands refuse sockets with chip type `MOS`, `Unknown` or `RedipSID`.

@@ -21,19 +21,19 @@ include::disclaimer.adoc[]
 image:images/firmware/logo-v1.0.jpg[Title=PCB logo v1.0]
 image:images/firmware/logo-v1.3.jpg[Title=PCB logo v1.3]
 image:images/firmware/logo-v1.5.jpg[Title=PCB logo v1.5] +
-Each PCB revision is the firmware designator, please check your PCB revision, this is under the MOS logo and next to *USBSID-Pico* on your PCB. +
-Firmware filenames contain the PCB revision number e.g. `usbsidpico-rgb-v1.X.uf2` is for PCB revision `v1.0` and for use with a black clone Pico containing an RGB LED.
+Each PCB revision is a firmware designator, please check your PCB revision, this is under the MOS logo, beside *USBSID-Pico* on your PCB. +
+Firmware filenames contain the PCB revision number e.g. `usbsidpico-v1.0-rgb.uf2` is for PCB revision `v1.0` and for use with a black clone Pico containing an RGB LED.
 
 == Firmware naming
-Below are the filenames used for each Pico and board type, take great care in selecting the correct file for you Pico! +
-**WARNING!** Do _NOT_ use the **RGB** firmware for any of the (non black) rp2040 or (non black) rp2350 Pico boards that do not contain an RGB LED, this can break your Pico! +
+Below are filenames used for each Pico and board type, take great care in selecting the correct file for you Pico! +
+**WARNING!** Do _NOT_ use an **RGB** firmware for any of the (non black) rp2040 or (non black) rp2350 Pico boards that do not contain an RGB LED, this can break your Pico! +
 
 === Board revision
-The 1.X in each filename equals for the PCB revision as mentioned under firmware types. Don't worry if you flash a firmware for the incorrect PCB revision, this causes no harm. +
+The 1.X in each filename equals for its PCB revision as mentioned under firmware types. Don't worry if you flash a firmware for the incorrect PCB revision, this causes no harm. +
 
 === Firmware naming
 `usbsidA-BC.uf2` examples: `usbsidpico-v1.0-rgb.uf2`, `usbsidpico2_w-v1.3.uf2` or `usbsidpico2-v1.5-rgb_em`. +
-A: The pico board type e.g. `pico`, `pico2`, `pico_2` or `pico2_w` +
+A: The pico board type e.g. `pico`, `pico2`, `pico_w` or `pico2_w` +
 B: The PCB version e.g. `v1.0`, `v1.3` or `v1.5` +
 C: A combination of optional features e.g. `-rgb`, `_em` or `_net`
 
@@ -46,7 +46,7 @@ Firmwares suitable for rp2350 Pico2_w boards start with `usbsidpico2_w-` +
 === Naming examples for the rp2040 Pico1
 Firmware naming suited for the pico 1 always start with `usbsidpico-` +
 `usbsidpico-v1.X.uf2` for regular green rp2040 Pico boards. +
-`usbsidpico-rgb-v1.X.uf2` for black clone rp2040 Pico boards with RGB LED onboard. +
+`usbsidpico-v1.X-rgb.uf2` for black clone rp2040 Pico boards with RGB LED onboard. +
 `usbsidpico_w-v1.X.uf2` for regular green rp2040 PicoW boards.
 
 **NOTE!** Highly demanding cycle-exact SID tunes (e.g. some digi/sample tunes) may not play at full speed on Pico1 or Pico1_w boards (RP2040). Use a Pico2 or Pico2_w (rp2350) board for these tunes. +
@@ -54,7 +54,7 @@ Firmware naming suited for the pico 1 always start with `usbsidpico-` +
 === Naming examples for the rp2350 Pico2
 Firmware naming suited for the pico 2 always start with `usbsidpico2-` +
 `usbsidpico2-v1.X.uf2` for regular green rp2350 Pico2 boards. +
-`usbsidpico2-rgb-v1.X.uf2` for black clone rp2350 Pico2 boards with RGB LED onboard. +
+`usbsidpico2-v1.X-rgb.uf2` for black clone rp2350 Pico2 boards with RGB LED onboard. +
 `usbsidpico2_w-v1.X.uf2` for regular green rp2350 Pico2W boards.
 
 === Firmwares with embedded USBSID-Player and C64 Midi applications
@@ -62,7 +62,7 @@ Firmwares ending with `_em` have an embedded USBSID-Player that can play PSID an
 For example `usbsidpico-v1.0_em.uf2`, `usbsidpico2-v1.3-rgb_em.uf2` or `usbsidpico2_w-v1.5_em_net.uf2` +
 This USBSID-Player is still in active development and some tunes might not work or play at all. +
 The embedded player needs a lot of RAM (80% on rp2040, 40% on rp2350) and an overclocked CPU. It is built for every Pico type. On `pico2_w` it comes bundled with Network SID Device support (`_em_net`). +
-**WARNING!** Whenever the embedded player, Cynthcart or SID SYNTH is used the Pico MCU is overclocked to 250MHz. Passive cooling _might/could_ be needed. +
+**WARNING!** Whenever the embedded player, Cynthcart or SID SYNTH is used your Pico MCU is overclocked to 250MHz. Passive cooling _might/could_ be needed. +
 See the `USBSID-Player-manual` and `USBSID-Pico-Embedded-C64-Midi-Applications-manual` files for more information.
 
 
@@ -73,25 +73,25 @@ A Raspberry Pi Pico board is incredibly easy to flash, as it comes with a built 
 In order to flash a new firmware to your USBSID-Pico you will need to put the Pico into bootloader mode. +
 This can be done in multiple ways:
 
-With the cable already plugged into your computer and Pico and seated on the board (using buttons):
+With the cable already plugged into your computer and Pico and seated on your board (using buttons):
 
-- Press and hold the `BOOTSEL` button on the Pico.
-- Press and release the `RST` button on the USBSID-Pico board.
+- Press and hold the `BOOTSEL` button on your Pico.
+- Press and release the `RST` button on your USBSID-Pico board.
 - Now release the `BOOTSEL` button.
 - A new drive should appear on your computer called `RPI-RP2` or `RP2350` depending on your Pico type.
 - Copy the correct `uf2` firmware file to this directory.
 - After copying the Pico will reboot and your Pico is flashed.
 
-With the cable not plugged in to your computer and Pico and also not seated on the board (using buttons):
+With the cable not plugged in to your computer and Pico and also not seated on your board (using buttons):
 
 - Plug in the USB cable to your Pico and not into your computer.
-- While holding the `BOOTSEL` button on the Pico plugin the other end of the USB cable into your computer.
+- While holding this `BOOTSEL` button on your Pico plugin the other end of your USB cable into your computer.
 - Now release the `BOOTSEL` button.
 - A new drive should appear on your computer called `RPI-RP2` or `RP2350` depending on your Pico type.
 - Copy the correct `uf2` firmware file to this directory.
 - After copying the Pico will reboot and your Pico is flashed.
 
-With the cable already plugged into your computer and Pico and seated on the board (using software):
+With the cable already plugged into your computer and Pico and seated on your board (using software):
 
 - With the GUI config tool
 - Go to the `DEBUG` tab and click on `BOOTLOADER`
@@ -101,10 +101,11 @@ With the cable already plugged into your computer and Pico and seated on the boa
 
 or
 
-- Go to the config webpage (https://usbsid.loudai.nl/index.html?player=webusb&debug=usbsidpico):
-- Connect to the board using `WebUSB (Hermit)` as emulator
-- Click on `CONFIG` to open the configuration tab
-- Scroll to the bottom of the page and click on `BOOTLOADER` in the box named `DEBUG`
+- Go to the config webpage (https://usbsid.loudai.nl/) with a Chrome based browser
+- Select `WebUSB (USBSID-Player)` as `Mode` in the `Emulator` box
+- Click on `CONNECT` and select your board
+- Click on `Config` to open the configuration tab
+- Scroll to the bottom of this page and click on `BOOTLOADER` in a box named `Debug`
 - A new drive should appear on your computer called `RPI-RP2` or `RP2350` depending on your Pico type.
 - Copy the correct `uf2` firmware file to this directory.
 - After copying the Pico will reboot and your Pico is flashed.
@@ -126,33 +127,29 @@ include::drivers.adoc[]
 
 === USBSID-Configtool
 You can configurate your board by using the official USBSID-Configtool +
-The tool is available at https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] in the releases section
+This tool is available at https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] in its releases section
 
 === Commandline configuration tool
 You can configurate your board with:
   - the commandline config-tool
-  - the commandline config-tool with the Python Configuration GUI by ISL/Samar if you prefer a GUI.
-
-==== Python Configuration GUI downloads
-https://github.com/LouDnl/USBSID-Pico/blob/master/examples/config-tool/cfg_usbsid_GUI.py[Download script] +
-Python3 -> https://www.python.org/downloads/[Download] +
-TkInter -> https://tkdocs.com/tutorial/install.html[Installation guide] +
-And either one of the Linux or Windows CLI downloads below
 
 ==== Linux / Windows downloads
-The latest version of the CLI config tool is available in a zip file called `tools.zip` from release v0.6.0-BETA and up
+The latest version of this CLI config tool is available in a zip file called `tools.zip` from release v0.6.0-BETA and up
 
 ==== Windows downloads
-If the DLL's are missing from the zip file you can always download them from here: +
+If the DLL's are missing from this zip file you can always download them from these links: +
 https://github.com/LouDnl/USBSID-Pico/blob/master/examples/config-tool/libusb-1.0.dll[Download DLL 1] +
 https://github.com/LouDnl/USBSID-Pico/blob/master/examples/config-tool/libwinpthread-1.dll[Download DLL 2]
 
-=== Configuration web page (for Chrome/Edge based browsers using webusb)
-https://usbsid.loudai.nl/?player=webusb[USBSID web configuration tool] (requires a Chrome based browser). +
-If needed you can change your USBSID configuration after selecting WebUSB and clicking on `Open config`. +
+=== Configuration web page (for webusb or web serial capable browsers)
+https://usbsid.loudai.nl/[USBSID web configuration tool] (requires a Chrome based browser, Firefox 151 and up works with Web Serial). +
+This website opens on its `Player` tab with `USBSID-Player (ResidFp)` selected as `Mode`, which plays in software without a board. +
+`Config` and `Registers` tabs only show after selecting `WebUSB (USBSID-Player)` or `Web Serial (USBSID-Player)` as `Mode`, `SendSID (onboard USBSID-Player)` shows only `Config`. +
+Until such a mode is selected a direct link to `/config` or `/regs` opens `Player`. Your browser remembers a selected mode. +
+If needed you can change your USBSID configuration after selecting `WebUSB (USBSID-Player)` or `Web Serial (USBSID-Player)` as `Mode`, clicking on `CONNECT` and opening the `Config` tab. +
 image:images/firmware/usbsidpico-configwebsite.png[Title=Config Commodore theme,500] +
-_The player is set up with borrowed code from Deepsid using Hermit's JsSID implementation._ +
-The SID Presets buttons are `SINGLE`, `DUAL`, `SINGLE (S2)` (single SID in socket two), `MIRRORED`, `DUAL MIRRORED` (both sockets get the same writes), `TRIPLE (S1)`, `TRIPLE (S2)`, `QUAD`, `DUAL-S1`, `DUAL-S2`, `DUAL-FLIP`, `QUAD-FLIP`, `QUAD-MIX` and `QUAD-FLIP+MIX`.
+_The player is https://github.com/LouDnl/USBSID-Player[USBSID-Player] with SID emulation by reSIDfp / libsidplayfp. ASID & DeepSID modifications by JCH & Thomas Jansson._ +
+SID Presets buttons are `SINGLE`, `DUAL`, `SINGLE (S2)` (single SID in socket two), `MIRRORED`, `DUAL MIRRORED` (both sockets get the same writes), `TRIPLE (S1)`, `TRIPLE (S2)`, `QUAD`, `DUAL-S1`, `DUAL-S2`, `DUAL-FLIP`, `QUAD-FLIP`, `QUAD-MIX` and `QUAD-FLIP+MIX`.
 
 === Default configuration (depends on the board version)
 The default configuration differs slightly between Pico1 (rp2040) and Pico2 (rp2350) boards. +
@@ -176,7 +173,7 @@ Socket Two Act as One: `False` +
 Flip Socket One and Socket Two: `False` +
 Mix socket addresses (Quad SID): `False` +
 LED Enabled: `True` +
-LED Idle breathe enabled: `True` +
+LED Idle breathe enabled: `True` (`False` for `_w` boards) +
 RGBLED Enabled: `False` (`True` for RGB Pico's) +
 RGBLED Idle breathe enabled: `False`  (`True` for RGB Pico's) +
 RGBLED Brightness: `0` (`127` for RGB Pico's) +
@@ -200,61 +197,61 @@ The Commodore64 has different clockrates depending on where you live, USBSID-Pic
 Supported SID players will automatically send a new clock rate request to the board to switch to. +
 Available options are: +
 `0` `DEFAULT 1000000Hz`, `1` `PAL 985248Hz`, `2` `NTSC 1022727`, `3` `DREAN 1023440`, `4` `NTSC2 1022730` +
-The clock rate can also be set manually with `cfg_usbsid -sc N` (`--set-clock`), the web configuration page, the Configtool or `clock_rate` in an ini file. +
+Clock rate can also be set manually with `cfg_usbsid -sc N` (`--set-clock`), the web configuration page, Configtool or `clock_rate` in an ini file. +
 When `Clock rate locked` is enabled, clock rate change requests from players are ignored.
 
 === Clock rate locked
-Some players start sending data directly after the clockrate is changed. While in most cases this is no issue, some SID clones need some time to start up. This causes issues when the clock rate is changed on the fly. +
-Also changing the clock rate multiple times after another can cause data corruption to the SID which causes garbled sound. +
-To overcome this it is possible to lock the clockrate to the current setting it is set to. This blocks the ability for on the fly change requests. +
+Some players start sending data directly after the clockrate is changed. While in most cases this is no issue, some SID clones need some time to start up. This causes issues when a clock rate is changed on the fly. +
+Also changing a clock rate multiple times after another can cause data corruption to the SID which causes garbled sound. +
+To overcome this it is possible to lock the clockrate to its current setting it is set to. This blocks on the fly change requests. +
 Available options are: +
 `False`, `True`
 
 === Clock link
-Mirrors the generated SID clock to the second clock pin `PHI2` as well as `PHI1`, or when an external clock is detected on `PHI2`, derives the `PHI1` output from that input. +
-With the clock link disabled the clock is only output on `PHI1`, external clock detection on `PHI1` runs on PCB v1.0 only. +
+Mirrors the generated SID clock to a second clock pin `PHI2` as well as `PHI1`, or when an external clock is detected on `PHI2`, derives its `PHI1` output from that input. +
+With clock link disabled the clock is only output on `PHI1`, external clock detection on `PHI1` runs on PCB v1.0 only. +
 When an external clock is detected the clock rate falls back to `PAL`. +
-Changing the setting saves the configuration and reboots the board. Sending the current value does nothing. +
+Changing this setting saves configuration and reboots the board. Sending the current value does nothing. +
 The state is reported in `READ_CONFIG` byte 6, bit 1. The command to change it is `LINK_CLOCK` `0x84`. +
-Change it with `cfg_usbsid -lclk 0|1` (`--link-clock`) or with the `Clock link` toggle on the Clock screen of the Configtool. +
+Change it with `cfg_usbsid -lclk 0|1` (`--link-clock`) or with its `Clock link` toggle on the Clock screen of Configtool. +
 Default is `False`. +
 Available options are: +
 `False`, `True`
 
 === Audio mode
-_PCB revision v1.3 only_ +
-Sets the audio mode for the headphone jack and audio out pins. +
+_PCB revision v1.3 and up_ +
+Sets the audio mode for headphone jack and audio out pins. +
 When set to `Mono` the audio of both SID sockets will be combined to mono. +
 When set to `Stereo` the audio of both SID sockets will be separated into left for `SID1` and right for `SID2` +
 Available options are: +
 `Mono`, `Stereo`
 
 === Lock audio switch
-_PCB revision v1.3 only_ +
+_PCB revision v1.3 and up_ +
 Locks the audio switch into its current state (`Mono` or `Stereo`) and prevents it from being changed. +
 Available options are: +
 `False`, `True`
 
 === SID Voltage & Configuration confirmation
 _PCB revision v1.5 only_ +
-The board boots with 5v and 9v enabled to automatically detect any changes in the socket / chip configuration, it does this by running a chip and SID detection. +
-When a change is detected the boards turns off the 9v and 5v and the onboard (RGB)LED starts flashing, making the board unusable until the configuration is validated and confirmed. +
+The board boots with 5v and 9v enabled to automatically detect any changes in its socket / chip configuration, it does this by running a chip and SID detection. +
+When a change is detected the boards turns off 9v and 5v and its onboard (RGB)LED starts flashing, making this board unusable until its configuration is validated and confirmed. +
 _Please verify the configuration with care before confirming, failure to verify might damage/kill your SID chips, and that must be avoided!_ +
 There are multiple ways to validate and confirm the configuration: +
 **GUI Configtool** +
-Opening the configtool and connecting to the board shows a text stating the configuration needs to be confirmed. Verify the config on the `SOCKETS` tab and when done click `CONFIRM` +
+Opening the configtool and connecting to a board shows a text stating its configuration needs to be confirmed. Verify your config on the `SOCKETS` tab and when done click `CONFIRM` +
 image:images/firmware/configgui-v1.5-confirm.png[Title=GUI Confirm] +
 **Web Configtool** +
-Opening the config website and connecting to the board shows a text stating the configuration needs to be confirmed. Verify the config on the `CONFIG` tab by clicking `RETRIEVE CONFIG` first and when done validating click `CONFIRM CONFIG`. Both buttons glow when a click is needed +
+Opening the config website and connecting to a board shows a text stating its configuration needs to be confirmed. Verify your config on the `CONFIG` tab by clicking `RETRIEVE CONFIG` first and when done validating click `CONFIRM CONFIG`. Both buttons glow when a click is needed +
 image:images/firmware/configwebsite-v1.5-confirm.png[Title=Web Confirm] +
 **CLI Configtool** +
-First read the configuration with `cfg_usbsid -r`, the printed configuration has a line stating the config needs confirmation. Confirm with `cfg_usbsid -ack`.
+First read your configuration with `cfg_usbsid -r`, the printed configuration has a line stating this config needs confirmation. Confirm with `cfg_usbsid -ack`.
 
 === Disable socket change detection
 _PCB revision v1.5 only_ +
-When you have a fixed socket setup, e.g. you do not plan on changing the chips anytime soon, it is possible to disable the change detection on boot. The board then starts up with 5v and 9v and, if 12v is required, switches the voltage back off, sets the correct hv voltage and switches it back on during boot. +
-When the socket detection _is_ on, the board will _always_ try to detect any changes in the configuration _before_ the required voltage is applied. +
-By setting the `Disable socket detection on boot` option you can control the above behaviour: +
+When you have a fixed socket setup, e.g. you do not plan on changing chips anytime soon, it is possible to disable the change detection on boot. The board then starts up with 5v and 9v and, if 12v is required, switches this voltage back off, sets its correct hv voltage and switches it back on during boot. +
+When socket detection _is_ on, the board will _always_ try to detect any changes in its configuration _before_ a required voltage is applied. +
+By setting this `Disable socket detection on boot` option you can control the above behaviour: +
 **GUI Configtool** +
 image:images/firmware/configgui-v1.5-settings.png[Title=GUI Setting] +
 **Web Configtool** +
@@ -262,17 +259,96 @@ image:images/firmware/configwebsite-v1.5-settings.png[Title=Web Setting] +
 **CLI Configtool** +
 Change the behaviour with `cfg_usbsid -sad N` where N can be 0 (disabled) or 1 (enabled)
 
+Auto detection and socket change detection disable socket 2 when no chip answers there. This includes a second socket adapter, a documented limitation: see `Known limitations` in the `USBSID-Pico-clone-chips-manual` file.
+
+=== Chip and SID type detection
+Auto detection, preset silent auto detection and socket change detection run the same steps for each socket:
+
+. Chip type: identify the clone chip. A socket without a known clone counts as a real SID.
+. SID type from the chip: PDsid, ARMSID, ARM2SID, SIDKick-pico and SIDEmu report their own `6581` or `8580` setting. The second SID of a SIDKick-pico skips this step.
+. Waveform test: runs last and only when the chip gave no answer. It is the only method for real SIDs, FPGASID, SwinSID and BackSID. SIDKick-pico (SID 2 only) and ARM2SID add an `FMOpl` check when the SID type stays unknown.
+
+_PCB revision v1.5 only_ +
+A changed SID type on a real (`MOS`) or `Unknown` socket always requires confirmation, this includes a change to or from `Unknown`, `N/A` or `FMOpl`. A changed SID type on a clone chip is applied silently at boot. A changed chip type, socket presence or dualsid support still requires confirmation, see `SID Voltage & Configuration confirmation`. These checks run only with socket change detection on, see `Disable socket change detection`.
+
+Switching a PDsid type with a 5 second reset hold is legacy, the board reads that PDsid type from its chip.
+
+With preset auto detection on, a preset change reads SID types of verified clone sockets from their chips and uses them in memory only. The preset itself is saved, clone SID types in flash keep their saved values. Preset detection never changes a chip type or the SID types of a `MOS` or `Unknown` socket, a changed chip needs a full auto detection.
+
+==== Clone chip SID type commands
+Three config sub-commands set, push and query the SID type of a verified clone chip. Byte 0 is a config command byte `(COMMAND << 6) | CONFIG` (`0xD2`), byte 1 the sub-command. Socket and SID numbers are 1 based. SID types: `2` = `8580`, `3` = `6581`, `4` = `FMOpl`. Each reply has a fixed length.
+
+[cols="2,3,4"]
+|===
+|Sub-command |Request bytes |Reply
+
+|`CLONE_SET_SIDTYPE` (`0x5C`)
+|2 = socket, 3 = SID, 4 = SID type, 5 = variant (0 = chip default)
+|4 bytes: status, SID type in board config after this call, variant applied, persisted (1 = chip and board config both stored the change)
+
+|`CLONE_SYNC` (`0x5D`)
+|2 = socket mask: bit 0 socket 1, bit 1 socket 2, 0 = both
+|4 bytes: status of socket 1 SID 1, socket 1 SID 2, socket 2 SID 1, socket 2 SID 2, `0xFF` = socket not selected
+
+|`CLONE_CAPS` (`0x5E`)
+|2 = socket, 3 = SID
+|8 bytes: 0 chip type, 1 SID type mask (bit n = SID type n), 2 `8580` variant mask, 3 `6581` variant mask, 4 persistence (0 volatile, 1 auto, 2 explicit), 5 flags, 6 status, 7 `FMOpl` variant mask
+|===
+
+`CLONE_CAPS` flags in byte 5: `0x01` the chip supports this SID, `0x02` `FMOpl` is selected per SID, `0x04` an `FMOpl` change cannot be read back, `0x08` SID type set, `0x10` SID type readback, `0x20` chip save, `0x40` raw config read and write, `0x80` SIDKick-pico runs Ultimate64 firmware. Bytes 1 to 5 and 7 are 0 unless the status is `0`.
+
+Every firmware build reports these commands in bit 1 (`0x02`) of the `US_FEATURES` byte. A host tests this bit before sending them.
+
+`CLONE_SET_SIDTYPE` changes one SID. `CLONE_SYNC` pushes the SID types of board config to clone chips, leaves a SID alone that already reports its type, runs a chip save for chips with an explicit save and saves that board config. A failed chip save answers `6` for every SID of that socket that would answer `0`, a failed board config save answers its own status (`6` when flash does not hold the saved config). A SID that is absent keeps status `8`. `CLONE_CAPS` reads the capability table only, without bus access.
+
+Status codes: `0` OK, `1` bad arguments, `2` not a clone (real, unknown or no module), `3` unsupported type, SID, variant or action, `4` live probe found another chip, `5` readback mismatch (previous chip state restored), `6` chip sequence or board config flash readback failed, `7` busy, `8` socket or SID slot disabled or absent.
+
+Only a socket whose chip type is a known clone with a module is ever changed: `MOS` (real SID) and `Unknown` sockets are refused, chip type, socket enable and dualsid never change through these commands. Before a change the board re-probes its chip, checks its capability table and reads its running type from that chip. After a change it reads its type back and restores the previous type on a mismatch. Only then the SID type in board config changes.
+
+These commands answer busy (`7`) while the configuration awaits confirmation, during a detection or other heavy bus operation, after a SID test until `STOP_TESTS`, while SIDs are in reset or paused (`DISABLE_SID`, cleared by `ENABLE_SID` or `RESET_SID`) and while an onboard player or emulator runs. On PCB revision v1.5 this includes every command after an auto detection until the configuration is confirmed. A command that saves board config (`CLONE_SYNC`, and `CLONE_SET_SIDTYPE` on a BackSID) also answers busy, before touching a chip, while memory holds an unsaved chip type or an unsaved SID type of a `MOS` or `Unknown` socket. Save or confirm the configuration first.
+
+_PCB revision v1.5 only_ +
+A board selects 12v for a socket with chip type `MOS` and SID type `6581`, a saved wrong SID type on a real SID would raise its voltage on the following boot without a confirmation when socket change detection is off. For that reason these commands never write a SID type of a real or unknown socket and never save one that differs from the saved configuration.
+
+[cols="2,1,3,3,3"]
+|===
+|Chip |SIDs |SID types |Variants |Persistence
+
+|PDsid |1 |`6581`, `8580` |default |volatile
+|ARMSID |1 |`6581`, `8580` |default |volatile
+|ARM2SID |1, 2 |`6581`, `8580` |default |volatile
+|SIDKick-pico |1, 2 |SID 1: `6581`, `8580`, SID 2: `6581`, `8580`, `FMOpl` (`FMOpl` not on Ultimate64 firmware) |`8580`: 1 DigiBoost |explicit
+|SIDEmu |1 |`6581`, `8580` |`6581`: 1 R2, 2 R3, 3 R4, 4 R4AR, `8580`: 1 R5, both: 5 to 7 custom model 1 to 3 (only when enabled in the chip with a matching core type) |explicit
+|FPGASID |1, 2 |`6581`, `8580` |default |volatile, SID 2 needs FPGA revision 7 or newer
+|BackSID |1 |`6581`, `8580` |default |auto
+|RedipSID |- |- |- |not supported
+|===
+
+* volatile: the chip and board config in memory change, nothing is saved. After a power cycle the chip runs its own stored setting.
+* explicit: `CLONE_SET_SIDTYPE` changes the running chip and board config in memory. `CLONE_SYNC` runs a chip save and saves the board config.
+* auto: a chip stores a change at once and board config is saved with it, the reply reports persisted = 1.
+
+Switching SID 2 of a SIDKick-pico to or from `FMOpl` updates the board FMOpl routing at once, without a save. One SID at a time holds `FMOpl`, a request for a second one answers unsupported (`3`).
+
+A SIDKick-pico runs one of two firmware lines: regular (C64) or Ultimate64. On Ultimate64 firmware SID 2 answers at A5 of the socket and takes `6581` and `8580` (DigiBoost included). Auto detection turns dualsid on for a SIDKick-pico on both firmware lines. A socket with Ultimate64 firmware saved with dualsid off counts as a dualsid change at boot and needs confirmation once (PCB v1.5). With dualsid on and SID 2 of the Ultimate64 firmware set to none, a SID 2 readback logs a warning. `FMOpl` answers unsupported (`3`): `FMOpl` on Ultimate64 firmware needs wiring of a SIDKick-pico A8/IO pad that the board does not provide. SID 2 of a SIDKick-pico set to none, or on the Ultimate64 firmware to a pseudo stereo mode, takes a new SID type on both firmware lines. On a readback mismatch the board puts back its exact previous chip value, none and pseudo stereo included. SID 1 set to none reads back as unknown and a change of SID 1 answers unsupported (`3`).
+
+On regular firmware with dualsid on, a SIDKick-pico type change and a chip save of `CLONE_SYNC` also set a SID 2 IO pin setting of that chip to A5, the only SID 2 line this board wires. A freshly flashed chip holds CS and needs one of these once. The type change keeps it in chip memory until power off, `CLONE_SYNC` stores it in chip flash. On Ultimate64 firmware this same byte holds SID 2 volume, the board never writes it.
+
+`CLONE_CAPS` reports a firmware line from the last SIDKick-pico version read of that socket: a SIDKick-pico type change, a SID 2 readback and a chip save of `CLONE_SYNC` read it, a clock change reads it too. With Ultimate64 firmware the reply sets flag `0x80`, leaves `FMOpl` out of byte 1 and reports byte 7 as 0. Before its first version read after boot or after a chip type change the reply matches regular firmware, an `FMOpl` request on Ultimate64 firmware still answers unsupported (`3`).
+
 === Socket settings
 Each socket comes with its own set of configurable options.
 
 ==== Socket One/Two Enabled
 Enable or disable the use of this socket. +
+A change recomputes the SID addresses at once. A disabled socket gets SID type `N/A` on both SIDs, a re-enabled socket turns `N/A` into `Unknown`. +
 Available options are: +
 `False`, `True`
 
 ==== Socket One/Two Dualsid enabled
 Enable or disable dualsid for this socket. +
-This requires the `Chiptype` for this socket to be set to any clone chip (not `MOS`) and ofcourse a dual SID supporting SID clone with support of connecting the A5 address line. +
+This requires `Chiptype` for this socket to be set to any clone chip (not `MOS`) and ofcourse a dual SID supporting SID clone with support of connecting the A5 address line. +
+A change recomputes the SID addresses at once. Dualsid off sets SID 2 type to `N/A`, dualsid on turns `N/A` into `Unknown`. +
 Available options are: +
 `False`, `True`
 
@@ -283,7 +359,9 @@ Available options are: +
 
 ==== Socket One/Two SID 1 type
 Available options are: +
-`Unknown`, `N/A`, `8580`, `6581`, `FMOpl`
+`Unknown`, `N/A`, `8580`, `6581`, `FMOpl` +
+`FMOpl` on a `SKPico` socket is refused and logged, the SIDKick-pico runs `FMOpl` as SID 2 only. +
+A socket with SID 1 typed `FMOpl` that gets chip type `SKPico` by command or detection, or a saved configuration of this kind at apply, gets SID 1 set to `Unknown` with a log warning. The change stays in memory until a configuration save.
 
 ==== Socket One/Two SID 2 type
 Available options are: +
@@ -309,53 +387,53 @@ When enabled, the board silently re-runs chip/SID auto detection before applying
 Default is `False` on PCB revision v1.0~v1.3 and `True` on PCB revision v1.5+. +
 Available options are: +
 `False`, `True` +
-Change it with `cfg_usbsid -pad 0|1` (`--preset-detect`, `PRESET_DETECT` `0xFE`, saved without a reboot), `SET_CONFIG` item 16 (`BOARD_PADETECT`), the `Preset Auto Detect` setting on the web configuration page or the `Preset auto detect` toggle under ADVANCED in the Configtool.
+Change it with `cfg_usbsid -pad 0|1` (`--preset-detect`, `PRESET_DETECT` `0xFE`, saved without a reboot), `SET_CONFIG` item 16 (`BOARD_PADETECT`), its `Preset Auto Detect` setting on the web configuration page or a `Preset auto detect` toggle under ADVANCED in Configtool.
 
 === LED Enabled
-Disable or enable the use of the onboard LED. +
-When enabled this automatically enables the LED as Vu meter for the voices of `SID1`. +
+Disable or enable use of the onboard LED. +
+When enabled this automatically enables this LED as Vu meter for voices of `SID1`. +
 Available options are: +
 `False`, `True`
 
 === LED Idle breathe enabled
-Disable or enable the idle breathing effect for the onboard LED. +
+Disable or enable an idle breathing effect for the onboard LED. +
 Available options are: +
 `False`, `True`
 
 === RGBLED Enabled
 _Only for black Pico clones with onboard RGB LED_ +
-Disable or enable the use of the onboard RGBLED. +
+Disable or enable use of the onboard RGBLED. +
 When enabled this automatically enables the RGBLED as Vu meter. +
 Available options are: +
 `False`, `True`
 
 === RGBLED Idle breathe enabled
 _Only for black Pico clones with onboard RGB LED_ +
-Disable or enable the idle breathing effect for the onboard RGBLED. +
+Disable or enable an idle breathing effect for the onboard RGBLED. +
 Available options are: +
 `False`, `True`
 
 === RGBLED Brightness
 _Only for black Pico clones with onboard RGB LED_ +
-Set the maximum brightness of the onboard RGBLED. +
+Set maximum brightness of the onboard RGBLED. +
 Available range is: +
 `0 to 255`
 
 === RGBLED SID to use
 _Only for black Pico clones with onboard RGB LED_ +
-Set the SID of which to use the voices for the Vu meter. +
+Set the SID of which to use voices for a Vu meter. +
 Available options are (depending on your SID configuration): +
 `-1` off, `0` off, `1` SID1, `2` SID2, `3` SID3, `4` SID4
 
 === FMOpl Enabled
-Requires a SID clone with FMOpl capabilities, the socket `Chip type` set to `Clone` and `SID type` set to `FMOpl` before activation! +
+Requires a SID clone with FMOpl capabilities, the socket `Chip type` set to that clone chip and `SID type` set to `FMOpl` before activation! +
 Available options are: +
 `False`, `True`
 
 === FMOpl SID number
-This setting is set automatically to the correct SID number when the requirements under `FMOpl Enabled` are met. +
-It can also be set manually with `SET_CONFIG` item 9 (`BOARD_FMOPL`) and the SID number, or with the `FMOpl SID No.` selector on the Sockets screen of the Configtool. +
-A SID without an assigned address is refused. +
+This setting is set automatically to its correct SID number when the requirements under `FMOpl Enabled` are met. +
+It can also be set manually with `SET_CONFIG` item 9 (`BOARD_FMOPL`) and a SID number, or with its `FMOpl SID No.` selector on the Sockets screen of Configtool. +
+A SID without an assigned address is refused. The first SID of a `SKPico` socket is refused, its previous setting stays. A `SKPico` socket with SID 1 typed `FMOpl` (chip type set by command or detection, or a saved configuration at apply) gets SID 1 set to `Unknown` with a log warning. +
 Auto detection and socket change detection (PCB v1.5+) always override a manual setting.
 
 === CDC Enabled
@@ -379,17 +457,17 @@ Available options are: +
 `False`, `True`
 
 === USB RX ringbuffer
-The firmware keeps up to 8 incoming USB packets (64 bytes each, USB OUT transfers from host to device) in a ring and plays them from the main loop, USB keeps receiving between SID writes. +
-Without the ring, one packet is playing and one is waiting in the USB controller, which is about 160 us of writes in hand at 94k writes/s. A host USB scheduling delay longer than that (busy USB bus, mouse) leaves the SID idle, which is audible as a crack on write-heavy tunes (digis, e.g. Justinblue_tune_6 at about 94k writes/s). +
+The firmware keeps up to 8 incoming USB packets (64 bytes each, USB OUT transfers from host to device) in a ring and plays them from its main loop, USB keeps receiving between SID writes. +
+Without this ring, one packet is playing and one is waiting in the USB controller, which is about 160 us of writes in hand at 94k writes/s. A host USB scheduling delay longer than that (busy USB bus, mouse) leaves the SID idle, which is audible as a crack on write-heavy tunes (digis, e.g. Justinblue_tune_6 at about 94k writes/s). +
 With the ring about 1.4 ms of writes are in hand at that rate. +
 Applies to the CDC and WebUSB (vendor) interfaces and therefore to all host software (usplayer, VICE, sidplayfp, web player). +
 Default is `True` on all boards and Pico types (rp2040 and rp2350). When set to `False` the original receive path is used. +
-The change applies after a reboot, the setting is latched at boot. +
+This change applies after a reboot, the setting is latched at boot. +
 Notes: +
 MIDI and ASID input arriving while a USB packet is playing is handled right after that packet. +
 Reads and commands queue in arrival order behind up to 8 packets. +
 On rp2040 a very write-heavy tune (about 94k writes/s) plays about 0.12% behind real time (inaudible), rp2350 shows no drift. +
-Resource use: the ringbuffer costs about 0.6 KB RAM and about 1.5 KB flash on every board type (v1.5 firmware, measured against the same firmware without the ringbuffer). RAM figures include the reserved stack and heap, they are an upper bound. +
+Resource use: this ringbuffer costs about 0.6 KB RAM and about 1.5 KB flash on every board type (v1.5 firmware, measured against the same firmware without a ringbuffer). RAM figures include the reserved stack and heap, they are an upper bound. +
 
 [cols="2,>1,>1,>1,>1,>1", options="header"]
 |===
@@ -405,17 +483,17 @@ Resource use: the ringbuffer costs about 0.6 KB RAM and about 1.5 KB flash on ev
 |===
 
 How to change it: +
-`cfg_usbsid -rxring 0` (off) or `cfg_usbsid -rxring 1` (on), the board saves and reboots when the value changes. Inside a `-w` write chain the same option sets the config value, it applies after save and reboot. +
-Web config: `USB RX ringbuffer` in the `USB` box, changing it saves the config and reboots the board. +
-Configtool: `USB RX ringbuffer` in the Features section (advanced), applies after writing and saving the config. +
+`cfg_usbsid -rxring 0` (off) or `cfg_usbsid -rxring 1` (on), the board saves and reboots when its value changes. Inside a `-w` write chain the same option sets its config value, it applies after save and reboot. +
+Web config: `USB RX ringbuffer` in the `USB` box, changing it saves config and reboots your board. +
+Configtool: `USB RX ringbuffer` in the Features section (advanced), applies after writing and saving config. +
 All three tools offer the setting on firmware newer than v0.8.1. +
-Protocol details for host tool authors: config field `rx_ring`, set with `SET_CONFIG` item 17 (`BOARD_RXRING`) or with the dedicated command `0x83` (`SET_RX_RING`, value 0 or 1) which saves the config and reboots, a value equal to the current setting does nothing. The setting is read back in the `READ_CONFIG` reply byte 59 (0 or 1). +
+Protocol details for host tool authors: config field `rx_ring`, set with `SET_CONFIG` item 17 (`BOARD_RXRING`) or with its dedicated command `0x83` (`SET_RX_RING`, value 0 or 1) which saves config and reboots, a value equal to the current setting does nothing. This setting is read back in the `READ_CONFIG` reply byte 59 (0 or 1). +
 Available options are: +
 `False`, `True`
 
 === WiFi Enabled
 _`pico_w`/`pico2_w` boards firmware with _net only_ +
-_No GUI/Web configtool support yet, use the `cfg_usbsid` commandline configtool: `-ssid`, `-psk`, `-host`, `-wen`, `-wapply`_ +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-ssid`, `-psk`, `-host`, `-wen`, `-wapply`_ +
 Enables the board's WiFi station connection. Requires a provisioned SSID and password. +
 Available options are: +
 `False`, `True`
@@ -423,46 +501,85 @@ Available options are: +
 === WiFi state and IP address
 _`pico_w`/`pico2_w` boards firmware with _net only_ +
 Two read-only queries report the WiFi connection: +
-`WIFI_STATUS` replies with 2 bytes, the link (`0` down, `1` connected) and the NSD session (`0` no session, `1` active). A byte is `0xFF` when the firmware is built without WiFi (link) or NSD (session). +
-`WIFI_READ_IP` replies with 5 bytes, the WiFi state followed by the IPv4 address, first octet first. State `0` is off (WiFi not started), `1` down (no link, waiting to connect), `2` connecting, `3` connected and `0xFF` firmware built without WiFi. The address bytes are zero unless the state is `3`. +
-The commandline configtool prints both with `cfg_usbsid -wifis`, and `cfg_usbsid -rnc` prints the IP address with the network config.
+`WIFI_STATUS` replies with 4 bytes: link (`0` down, `1` connected), NSD session (`0` no session, `1` active), RSSI valid (`1` valid, `0` not available) and the RSSI in dBm as a signed byte (`0` when not valid). The link and RSSI valid bytes are `0xFF` when firmware is built without network support, its session byte is `0xFF` when it is built without NSD. USB network builds report the USB network link and RSSI valid `0`. RSSI valid is also `0` without a WiFi connection, during a heavy bus operation or when the RSSI read fails. +
+`WIFI_READ_IP` replies with 5 bytes, the WiFi state followed by an IPv4 address, first octet first. State `0` is off (WiFi not started), `1` down (no link, waiting to connect), `2` connecting, `3` connected and `0xFF` firmware built without WiFi. The address bytes are zero unless that state is `3`. +
+The commandline configtool prints both with `cfg_usbsid -wifis` (RSSI `N/A` when not valid), and `cfg_usbsid -rnc` prints its IP address with network config.
 
 === NSD Enabled
 _`pico_w`/`pico2_w` boards firmware with _net only_ +
-_No GUI/Web configtool support yet, use the `cfg_usbsid` commandline configtool: `-nsden`, `-nsdp`, `-wapply`_ +
-Enables the Network SID Device (NSD) server, a TCP listener (default port `6581`) plus a UDP discovery responder. NSD clients such as ACID 64, JSidplay2 and SIDPlay find and drive the board over the LAN. Only one NSD session (WiFi or Bluetooth) is active at a time. USB has priority over the SID bus. +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-nsden`, `-nsdp`, `-wapply`_ +
+Enables the Network SID Device (NSD) server, a TCP listener (default port `6581`) plus a UDP discovery responder. NSD clients such as ACID 64, JSidplay2 and SIDPlay find and drive the board over your LAN. Only one NSD session (WiFi or Bluetooth) is active at a time. USB has priority over the SID bus. +
 Changes to `NSD Enabled` and `Discovery Enabled` apply at once, no reboot needed. Disabling NSD closes the listener and ends a running TCP NSD session. A new port applies on `-wapply`, which also saves the network config. A listener that cannot bind its port retries every second. +
-Firmware v0.9.1 and newer takes one cycle off the delay of every write and read the NSD server plays, the cycle the bus access costs. `TRY_RESET` clears the registers of every configured SID, and `FLUSH` or the end of a session mutes them. +
-The NSD server buffers writes in a ring of 4096 entries and reports `BUSY` to the client above about 160 ms of queued cycles (PAL), accepting writes again below about 120 ms. Read-only config queries (`READ_CONFIG`, `READ_NETCFG`, `WIFI_STATUS`, `WIFI_READ_IP`, version and feature queries and similar) do not take the SID bus. +
-FM OPL over NSD uses the NSD v5 addressing. A `TRY_WRITE_EX` or `TRY_READ_EX` entry at `$DF40` writes the FM OPL address/index port and an entry at `$DF50` the FM OPL data port of the socket set under `FMOpl SID no`. One entry is one port write with its delay as given. Any other `$DFxx` address writes nothing and keeps its delay. A client enables FM OPL with `TRY_SET_FM_OPL`, it is disabled on each new connection. Enabling a disabled FM OPL resets the chip and answers `BUSY` when MIDI or ASID holds the bus. Disabling an enabled FM OPL clears the chip. Enabling an enabled FM OPL or disabling a disabled one answers OK without touching the chip, and enabling on a board without an FM OPL socket answers an error. USBSID-Player v1.4.0 and older do not support this addressing. +
+Firmware v0.9.1 and newer takes one cycle off every write and read delay its NSD server plays, the cycle a bus access costs. `TRY_RESET` clears registers of every configured SID, and `FLUSH` or the end of a session mutes them. +
+The NSD server buffers writes of a client in a ring and reports `BUSY` when queued cycles pass an upper limit, accepting writes again below a lower limit. Read-only config queries (`READ_CONFIG`, `READ_NETCFG`, `WIFI_STATUS`, `WIFI_READ_IP`, version and feature queries and similar) do not take the SID bus.
+
+NSD buffers are larger on the Pico 2 W. The Pico W (RP2040) did not get this buffer increase and keeps its smaller values:
+
+[cols="2,2,2"]
+|===
+|NSD buffer (times are PAL) |Pico 2 W and Pico 2 USB network (RP2350) |Pico W (RP2040)
+
+|Write ring
+|16384 entries
+|4096 entries
+
+|Largest NSD packet payload
+|16384 bytes
+|1024 bytes
+
+|`BUSY` above
+|about 600 ms of queued cycles
+|about 160 ms of queued cycles
+
+|Writes accepted again below
+|about 500 ms of queued cycles
+|about 120 ms of queued cycles
+
+|TCP receive window
+|16 segments
+|8 segments
+|===
+
+`BUSY` also comes with fewer than 256 free ring entries. Tunes above about 540 (Pico 2 W) or 480 (Pico W) writes per PAL frame reach this before a time limit, the ring then holds less than times in this table. USB network builds exist for the Pico 2 only.
+
+On a Pico W this has the following consequences:
+
+* a board queues less audio to bridge a delay on the network
+* demanding tunes with many writes per frame can skip
+* a poor WiFi connection makes tunes skip
+* a packet with a payload over 1024 bytes is answered with `ERROR` and discarded as a whole, nothing of it is played. Set the packet size of a client to 1024 bytes or less
+
+A Pico 2 W is recommended for NSD over WiFi.
+
+FM OPL over NSD uses the NSD v5 addressing. A `TRY_WRITE_EX` or `TRY_READ_EX` entry at `$DF40` writes the FM OPL address/index port and an entry at `$DF50` an FM OPL data port of a socket set under `FMOpl SID no`. One entry is one port write with its delay as given. Any other `$DFxx` address writes nothing and keeps its delay. A client enables FM OPL with `TRY_SET_FM_OPL`, it is disabled on each new connection. Enabling a disabled FM OPL resets its chip and answers `BUSY` when MIDI or ASID holds the bus. Disabling an enabled FM OPL clears the chip. Enabling an enabled FM OPL or disabling a disabled one answers OK without touching the chip, and enabling on a board without an FM OPL socket answers an error. USBSID-Player v1.4.0 and older do not support this addressing. +
 Available options are: +
 `False`, `True`
 
 === Discovery Enabled
 _`pico_w`/`pico2_w` boards firmware with _net only_ +
-_No GUI/Web configtool support yet, use the `cfg_usbsid` commandline configtool: `-discen`, `-wapply`_ +
-Enables the UDP discovery responder that answers NSD clients searching the LAN for a board. It listens on UDP port `6581` for any TCP port `NSD Enabled` uses. Applies at once. +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-discen`, `-wapply`_ +
+Enables the UDP discovery responder that answers NSD clients searching a LAN for a board. It listens on UDP port `6581` for any TCP port `NSD Enabled` uses. Applies at once. +
 Available options are: +
 `False`, `True`
 
 === Bluetooth NSD Enabled
 _`pico_w`/`pico2_w` boards firmware with _net only_ +
-_No GUI/Web configtool support yet, use the `cfg_usbsid` commandline configtool: `-bten`_ +
-Enables the Bluetooth Classic SPP transport for the same Network SID Device protocol as `NSD Enabled` above. No NSD client speaks Bluetooth SPP directly, existing players need a host-side RFCOMM-to-TCP bridge (see `examples/nsd_spp_bridge.py`). +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-bten`_ +
+Enables a Bluetooth Classic SPP transport for the same Network SID Device protocol as `NSD Enabled` above. No NSD client speaks Bluetooth SPP directly, existing players need a host-side RFCOMM-to-TCP bridge (see `examples/nsd_spp_bridge.py`). +
 Available options are: +
 `False`, `True`
 
 == SID register reads
-Per the SID datasheet only registers `$19` to `$1C` are readable. A real or unknown chip answers a read of any other register with the value left on the data bus. That value goes to the host, the register mirror (used by the onboard emulator and the SID register stream) keeps the last written value. Clone chips keep full register readback. In mirrored mode (`Socket Two Act as One`) both sockets must hold a clone chip for this.
+Per the SID datasheet only registers `$19` to `$1C` are readable. A real or unknown chip answers a read of any other register with a value left on the data bus. That value goes to the host, its register mirror (used by an onboard emulator and a SID register stream) keeps its last written value. Clone chips keep full register readback. In mirrored mode (`Socket Two Act as One`) both sockets must hold a clone chip for this.
 
 == SID register stream (FastReads)
 _Optional build feature, off in the default builds_ +
-Firmware built with `-DENABLE_SID_STREAM=1` adds a second vendor USB interface (interface `7`, bulk endpoints `0x07` and `0x87`) that streams SID register frames to the host, one 63 byte frame per enabled SID per tick, up to 1000 ticks per second. Vendor control requests start and stop the stream, it stops on unmount and suspend. The build reports the feature in bit 6 of the `US_FEATURES` byte and sets `bcdDevice` to `0x0101`. Default builds have no interface 7 and `bcdDevice` `0x0100`. +
-The frames are copied from the board's register mirror, the stream does not read from the SID chips. +
+Firmware built with `-DENABLE_SID_STREAM=1` adds a second vendor USB interface (interface `7`, bulk endpoints `0x07` and `0x87`) that streams SID register frames to the host, one 63 byte frame per enabled SID per tick, up to 1000 ticks per second. Vendor control requests start and stop the stream, it stops on unmount and suspend. This build reports this feature in bit 6 of the `US_FEATURES` byte and sets `bcdDevice` to `0x0101`. Default builds have no interface 7 and `bcdDevice` `0x0100`. +
+Frames are copied from the board's register mirror, this stream does not read from SID chips. +
 Batch reads are part of every build and do not need this option. One `READ` packet with a register count reads up to 63 registers. Hosts detect it by firmware version 0.8.1 or newer.
 
 === Debug logging
-The CDC and vendor (WebUSB) event logs (mount, line state, line coding, break, vendor TX and control requests) print only when the build has USB IO debugging enabled (`USBIO_DEBUGGING` in `CMakeLists.txt`, default `0`). Earlier builds always printed them over UART, each log line stalled playback for milliseconds.
+CDC and vendor (WebUSB) event logs (mount, line state, line coding, break, vendor TX and control requests) print only when the build has USB IO debugging enabled (`USBIO_DEBUGGING` in `CMakeLists.txt`, default `0`). Earlier builds always printed them over UART, each log line stalled playback for milliseconds.
 
 == License
 include::license-software.adoc[]

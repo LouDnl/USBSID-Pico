@@ -24,7 +24,7 @@ Yes you read that right, USBSID-Player is embedded on USBSID-Pico and allows you
 
 == Firmwares with embedded USBSID-Player
 Starting with firmware version v0.6.0-BETA firmwares have an embedded emulator that can play PSID and RSID tunes and PSID64 PRG/P00 files. +
-From v0.8.1 and later these files are for example `usbsidpico-v1.0_em.uf2`, `usbsidpico2-v1.3-rgb_em.uf2` or `usbsidpico2-v1.5_em.uf2` +
+From v0.9.0 and later these files are for example `usbsidpico-v1.0_em.uf2`, `usbsidpico2-v1.3-rgb_em.uf2` or `usbsidpico2-v1.5_em.uf2` +
 This USBSID-Player is in active development and some tunes might not work or play at all, let me know if you come across any! +
 **NOTE!** Highly demanding cycle-exact SID tunes (e.g. some digi/sample tunes) may not play at full speed on Pico1 or Pico1_w boards (RP2040). Use Pico2 or Pico2_w (RP2350) board for these tunes. +
 **WARNING!** Whenever USBSID-Player is compiled into firmware, Pico MCU is overclocked to 250MHz. Passive cooling _might/could_ be needed. +
@@ -38,6 +38,18 @@ Command line player `usplayer` is alternative to `send_sid`: `usplayer -o onboar
 Multi-subtune PSID/RSID files are supported, you can switch to following or previous subtune while tune is playing.
 
 
+=== Download usplayer
+Releases and development snapshots of `usplayer` are on https://github.com/LouDnl/USBSID-Player/releases[releases page] of USBSID-Player, latest release is also listed on https://csdb.dk/scener/?id=41623[CSDB scener profile] of author. Release archives exist for Linux x86_64, macOS arm64 and x86_64 and Windows x86_64, plus web player bundle. +
+On Linux and macOS `usplayer` needs `libusb-1.0` to run, on Linux also `libudev` and `libasound2`. Windows archive needs no extra libraries. USB access setup is described in <<_drivers,Drivers>>.
+
+=== Files usplayer plays
+File type is read from file content.
+
+* PSID and RSID tunes, including v5 files with up to 15 SIDs
+* PRG programs and P00 containers. Program is loaded at its load address and started with RUN or SYS
+* RSID holding BASIC program is started with RUN
+* Compute!'s Sidplayer MUS data cannot be played, `usplayer` prints file info and exits
+
 === Outputs of usplayer CLI
 `usplayer [options] <file>` plays SID, PRG or P00 file. `-o M`, `--output M` or `--output=M` picks where it plays.
 
@@ -46,7 +58,7 @@ Multi-subtune PSID/RSID files are supported, you can switch to following or prev
 | Output | Plays on
 
 | `usbsid` | USBSID-Pico over USB (default)
-| `asid` | MIDI port supporting ASID, only in builds with RtMidi. Tunes with up to 4 SIDs. `-lm` or `--list-midi` lists MIDI output ports, `-a N` or `--asid N` picks one (default `0`)
+| `asid` | MIDI port supporting ASID. Tunes with up to 4 SIDs. `-lm` or `--list-midi` lists MIDI output ports, `-a N` or `--asid N` picks one (default `0`)
 | `nsd` | Network SID Device server over TCP, see <<nsd>>
 | `audio` | software SID (reSIDfp) on default audio device
 | `wav` | WAV file rendered by software SID. `-w FILE` or `--wav FILE` implies this output, without it file is `usbsid.wav`
@@ -54,6 +66,23 @@ Multi-subtune PSID/RSID files are supported, you can switch to following or prev
 |===
 
 When no board, ASID port or NSD server can be opened, player reports it and falls back to `audio`.
+
+One board plays at most 4 SIDs of tune, several boards opened with `-b` add their SIDs. `audio`, `wav` and `nsd` play up to 15.
+
+==== Examples
+[source,shell]
+----
+usplayer tune.sid                          # play on first board
+usplayer -i tune.sid                       # print file info only
+usplayer -o audio -st tune.sid             # software SID, stereo panning of v5 file
+usplayer -lm                               # list MIDI output ports
+usplayer -o asid -a 1 tune.sid             # ASID on MIDI port 1
+usplayer -lb                               # list serial numbers of boards
+usplayer -b AB12,CD34 tune.sid             # two boards, AB12 first
+usplayer -ss 3,4,5 tune.sid                # tune SIDs 3, 4 and 5 on sockets 1 to 3
+usplayer -m 1:3 tune.sid                   # mute voice 3 of SID 1
+usplayer -n -T events.txt -t 30 tune.sid   # record 30 seconds of register events, no device
+----
 
 [[onboard]]
 === Playing on board with usplayer
@@ -143,6 +172,20 @@ usplayer -w all.wav tune.sid              # every subtune, from default song on
 usplayer -s 2 -1 -w song2.wav tune.sid    # subtune 2 only
 usplayer -s 2 -t 90 -w song2.wav tune.sid # subtune 2, first 90 seconds
 ----
+
+[[fmopl]]
+=== FM/OPL with usplayer CLI
+Tune can use FM/OPL chip (SFX Sound Expander / FM YAM compatible) beside its SIDs, written at `$DF40` (register address) and `$DF50` (data). v5 file flags this and `-i` then prints `FM/OPL   : yes`.
+
+[cols="1,4",options="header"]
+|===
+| Output | FM/OPL
+
+| `usbsid` | Played on board SID configured as FM/OPL, silent without one. With several boards, first board in `-b` order that has one is used and player prints `fm/opl   :` line. See `-f`, `-fa` and `-ss` below
+| `asid` | Sent as ASID FM/OPL message (`0x60`)
+| `nsd` | Needs server with protocol v5. First FM/OPL write enables it with `TRY_SET_FM_OPL`, writes go as `TRY_WRITE_EX`. When server refuses, player prints `netdevice: server refused FM OPL (TRY_SET_FM_OPL), FM stays silent`. Older servers get no FM/OPL writes
+| `audio`, `wav` | Emulated by Nuked-OPL3-fast, or ymfm in build with `-DFM_YMFM=1`. Level is set with `-fv`
+|===
 
 === Other options of usplayer CLI
 ==== General
@@ -281,7 +324,7 @@ cmake --build build --parallel
 ./build/usplayer -h
 ----
 
-Output `asid` is built when https://github.com/thestk/rtmidi[RtMidi] sources are present in `lib/rtmidi` (`RtMidi.cpp` and its headers), repository does not include them. On Linux this also needs ALSA development files.
+Output `asid` uses https://github.com/thestk/rtmidi[RtMidi], vendored in `lib/rtmidi`. Linux desktop builds need ALSA development files (`libasound2-dev`), configure fails without them.
 
 [cols="2,5",options="header"]
 |===
@@ -297,7 +340,22 @@ Output `asid` is built when https://github.com/thestk/rtmidi[RtMidi] sources are
 | `-DWEB=1` | Build web player
 |===
 
-For embedding in RP2350 firmware see `docs/API_EMBEDDED.md` of USBSID-Player repository.
+=== Embedding in firmware
+USBSID-Pico firmware pulls USBSID-Player in through `cmake/usbsid-player.cmake` and builds with `ONBOARD_EMULATOR=1`, `-O3` is required. API is declared in `usplayer.h`.
+
+[source,c]
+----
+#include <usplayer.h>
+
+load_sidtune(sidfile, sidfile_size, tuneno);   /* buffer may be freed afterwards */
+init_sidplayer();
+start_sidplayer(false);
+while (usplayer_playing()) loop_sidplayer();   /* one frame per call */
+stop_sidplayer();
+----
+
+`load_prg(binary, binsize, loop)` loads and starts PRG or P00 data. +
+For embedding in firmware see `docs/API_EMBEDDED.md` of USBSID-Player repository.
 
 === Web player
 Same emulation core compiles to WebAssembly with Emscripten SDK. Build copies `usbsid.js`, `usbsid.mjs` and `usbsid.wasm` into `web/`.
@@ -311,6 +369,19 @@ python3 -m http.server 8000    # then open http://localhost:8000/web/demo.html
 ----
 
 Among outputs of web player are WebUSB (cycle exact) and ASID over Web MIDI (one register snapshot per frame). Both need secure context: `https://` or `http://localhost`. JavaScript API is described in `docs/API_WEB.md` of USBSID-Player repository.
+
+=== Libraries
+Vendored libraries in `lib/` keep their own licences. Besides RtMidi, these are used for playing without USBSID-Pico:
+
+[cols="2,5",options="header"]
+|===
+| Library | Used for
+
+| https://github.com/libsidplayfp/libresidfp[ReSIDfp] | Software SID
+| https://github.com/mackron/miniaudio[miniaudio] | Audio device output
+| https://github.com/tgies/Nuked-OPL3-fast[Nuked-OPL3-fast] | FM/OPL, fork of https://github.com/nukeykt/Nuked-OPL3[Nuked-OPL3]
+| https://github.com/aaronsgiles/ymfm[ymfm] | Optional FM/OPL engine, command line player only
+|===
 
 
 == License

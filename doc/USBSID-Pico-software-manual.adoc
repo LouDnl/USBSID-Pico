@@ -18,7 +18,7 @@ toc::[]
 include::disclaimer.adoc[]
 
 == Supported platforms
-For configuring your board itself (not the software listed below), see the `USBSID-Configtool-manual` file for the GUI tool, or the `USBSID-Pico-firmware-manual` file for the command line `cfg_usbsid` tool. +
+For configuring your board itself (not software listed below), see `USBSID-Configtool-manual` for the GUI tool, or `USBSID-Pico-firmware-manual` for its command line `cfg_usbsid` tool. +
 _In active development_ +
 *Linux:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
 *Windows:* Vice, JSidplay2, Denise, SidBerry, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
@@ -29,7 +29,8 @@ _In active development_ +
 include::drivers.adoc[]
 
 === Test and configure
-After setting up your linux udev rules or Windows driver check, configure and test your board on the https://usbsid.loudai.nl/?player=webusb[USBSID] config tool website +
+After setting up your linux udev rules or Windows driver check, configure and test your board on the https://usbsid.loudai.nl/[USBSID] config tool website +
+This website opens on its `Player` tab in software playback mode `USBSID-Player (ResidFp)`. Select `WebUSB (USBSID-Player)` or `Web Serial (USBSID-Player)` as `Mode` and click `CONNECT` to reach your board, a `Config` tab shows from then on. Without such a mode a direct link to `/config` opens `Player`. +
 image:images/software/usbsid-config-connect.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/usbsid-config-connect.png",width="400"]
 image:images/software/usbsid-config-checkversion.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/usbsid-config-checkversion.png",width="400"] +
 _For more information on how to configure your board, please refer to the https://github.com/LouDnl/USBSID-Pico/blob/master/doc/USBSID-Pico-firmware-manual.adoc[Firmware manual]_
@@ -39,29 +40,29 @@ _For more information on how to configure your board, please refer to the https:
 Highly demanding cycle-exact SID tunes (digi/sample tunes) send thousands of small USB packets per second to the board. The board plays each packet on arrival and only buffers a few writes, USB delay is audible as crackles, clicks or short dropouts. +
 How the board is connected matters for these tunes:
 
-- Connect the board directly to a USB port of your computer for the best result.
-- When using a hub, use a USB 2.0 (480 Mbit/s) or newer hub. The board is a full speed (12 Mbit/s) device and the hub converts its traffic for the faster bus. A hub with one transaction translator per port (multi-TT) does this better than a single-TT hub.
+- Connect the board directly to a USB port of your computer for best results.
+- When using a hub, use a USB 2.0 (480 Mbit/s) or newer hub. The board is a full speed (12 Mbit/s) device and that hub converts its traffic for a faster bus. A hub with one transaction translator per port (multi-TT) does this better than a single-TT hub.
 - Do not chain hubs and avoid sharing the hub with busy devices such as audio interfaces, webcams or storage.
 - Use a short, good quality USB data cable, avoid extension cables.
-- Other software that talks to the board while a tune plays (for example a second player or tool polling the board) adds USB traffic and can cause the same artifacts.
+- Other software that talks to your board while a tune plays (for example a second player or tool polling this board) adds USB traffic and can cause the same artifacts.
 
 Normal tunes are not affected by any of the above.
 
 
 == Supported software
-Each section covers the basic use of USBSID-Pico with the software under that section. For more in depth information please refer to the repective website and or github repo of the software.
+Each section covers basic use of USBSID-Pico with the software under that section. For more in depth information please refer to the repective website and or github repo of that software.
 
 === Deepsid
-On the https://deepsid.chordian.net/[deepsid] website you can select `WebUSB (Hermit)` or `ASID (MIDI)` for playing PSID files using a supported browser. +
+On the https://deepsid.chordian.net/[deepsid] website you can select `USBSID-Player` or `ASID (MIDI)` as player for playing PSID files using a supported browser. +
 
-*WebUSB*: After selecting `WebUSB (Hermit)` you need to click the `CONNECT` button and select USBSID-Pico in the pop-up window. Due to the autoplay feature of Deepsid, you might have to press `STOP` a couple of times before the `CONNECT` button will work.
+*USBSID-Player*: After selecting `USBSID-Player` pick `WebUSB (USBSID-Pico)` or `Web Serial (USBSID-Pico)` as `USBSID-Player mode`, click the `Connect` button and select USBSID-Pico in its pop-up window. Due to an autoplay feature of Deepsid, you might have to press `STOP` a couple of times before the `CONNECT` button will work.
 
-*ASID*: After selecting `ASID (MIDI)` you need to select USBSID-Pico in the dropdown box next to the line that says `MIDI port for ASID`. It might require refreshing the page a couple of times for the box to be filled with midi devices. +
+*ASID*: After selecting `ASID (MIDI)` you need to select USBSID-Pico in a dropdown box beside the line that says `MIDI port for ASID`. It might require refreshing this page a couple of times for the box to be filled with midi devices. +
 Supported browsers: +
 
-- *Firefox* supports ASID.
-- *Chrome* supports both WebUSB and ASID.
-- *Edge* supports both WebUSB and ASID.
+- *Firefox* supports ASID, and Web Serial from version 151.
+- *Chrome* supports WebUSB, Web Serial and ASID.
+- *Edge* supports WebUSB, Web Serial and ASID.
 
 [%always]
 <<<
@@ -93,7 +94,7 @@ usbsidberry.exe -asid 1 path/to/sidfile.sid
 <<<
 
 === Vice
-This section covers the use of USBSID-Pico with Vice under Linux, Windows and MacOS for the GTK and SDL2 versions of `vsid` and `x64sc`
+This section covers use of USBSID-Pico with Vice under Linux, Windows and MacOS for the GTK and SDL2 versions of `vsid` and `x64sc`
 
 WARNING: Switching on readmode and then switching it off again without restarting the PCB and Vice _will_ result in distorted audio
 
@@ -101,7 +102,7 @@ WARNING: Switching on readmode and then switching it off again without restartin
 Command-line arguments override any previously configured items in your `vicerc` config file. +
 All three OS support the same command-line arguments for both `vsid` and `x64sc`. +
 However, the sound device argument is OS specific and `vsid` supports a maximum of 3 SID chips +
-*Note* that if you define extra SID's and their addresses, these addresses need to point to the required address for the SID tune or Software you want to use. The Vice USBSID-Pico driver will automatically convert each write to the in firmware configured SID chip. +
+*Note* that if you define extra SID's and their addresses, these addresses need to point to a required address for the SID tune or Software you want to use. The Vice USBSID-Pico driver will automatically convert each write to an in firmware configured SID chip. +
 Below is an excerpt from the Vice manual with information about each command-line option
 [source,shell]
 ----
@@ -124,13 +125,13 @@ Below is an excerpt from the Vice manual with information about each command-lin
 ==== x64sc GTK
 ALT+O or click Preferences/Settings to open the settings menu. +
 *Sound configuration* +
-The sound configuration will require tuning for the computer you use it on. +
-In the screenshot below you can see that for this system I use the `pulse` audio driver and have the `Buffer size` set to 1 millisecond and `Fragment size` set to very small. +
+Sound configuration will require tuning for the computer you use it on. +
+In the screenshot below my system uses a `pulse` audio driver with `Buffer size` set to 1 millisecond and `Fragment size` set to very small. +
 These 3 settings can make or break the audio quality. +
 image:images/software/x64sc-soundsettings-linux-gtk.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/x64sc-soundsettings-linux-gtk.png",width="600"] +
 *SID configuration* +
 For any audio to come out of the board you _need_ to select USBSID-Pico as SID engine. +
-If you want to use more the one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
+If you want to use more than one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
 image:images/software/x64sc-sidsettings-linux-gtk.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/x64sc-sidsettings-linux-gtk.png",width="600"]
 
 [%always]
@@ -139,8 +140,8 @@ image:images/software/x64sc-sidsettings-linux-gtk.png[link="https://github.com/L
 ==== x64sc SDL2
 Press F12 (Linux/Windows) / F10 (MacOs) to open the settings menu. +
 *Sound configuration* +
-The sound configuration will require tuning for the computer you use it on. +
-In the screenshot below you can see that for this system I use the `pulse` audio driver and have the `Buffer size` set to 25 milliseconds and `Fragment size` set to very small. +
+Sound configuration will require tuning for the computer you use it on. +
+In the screenshot below my system uses a `pulse` audio driver with `Buffer size` set to 25 milliseconds and `Fragment size` set to very small. +
 These 3 settings can make or break the audio quality. +
 image:images/software/x64sc-soundsettings-linux-sdl2.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/x64sc-soundsettings-linux-sdl2.png",width="600"] +
 To get to these settings follow the following settings path: +
@@ -149,7 +150,7 @@ To get to these settings follow the following settings path: +
 `Sound settings` => `Fragment size` => Select the size you want to use +
 *SID configuration* +
 For any audio to come out of the board you _need_ to select USBSID-Pico as SID engine. +
-If you want to use more the one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
+If you want to use more than one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
 image:images/software/x64sc-sidsettings-linux-sdl2.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/x64sc-sidsettings-linux-sdl2.png",width="600"] +
 To get to these settings follow the following settings path: +
 `Machine settings` => `Model settings` => `SID settings` => `SID model` => `USBSID-Pico` +
@@ -161,13 +162,13 @@ To get to these settings follow the following settings path: +
 ==== vsid GTK
 ALT+O or click Preferences/Settings to open the settings menu. +
 *Sound configuration* +
-The sound configuration will require tuning for the computer you use it on. +
-In the screenshot below you can see that for this system I use the `pulse` audio driver and have the `Buffer size` set to 1 millisecond and `Fragment size` set to very small. +
+Sound configuration will require tuning for the computer you use it on. +
+In the screenshot below my system uses a `pulse` audio driver with `Buffer size` set to 1 millisecond and `Fragment size` set to very small. +
 These 3 settings can make or break the audio quality. +
 image:images/software/vsid-soundsettings-linux-gtk.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/vsid-soundsettings-linux-gtk.png",width="600"] +
 *SID configuration* +
 For any audio to come out of the board you _need_ to select USBSID-Pico as SID engine. +
-If you want to use more the one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
+If you want to use more than one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
 image:images/software/vsid-sidsettings-linux-gtk.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/vsid-sidsettings-linux-gtk.png",width="600"]
 
 [%always]
@@ -176,8 +177,8 @@ image:images/software/vsid-sidsettings-linux-gtk.png[link="https://github.com/Lo
 ==== vsid SDL2
 Press F12 (Linux/Windows) / F10 (MacOs) to open the settings menu. +
 *Sound configuration* +
-The sound configuration will require tuning for the computer you use it on. +
-In the screenshot below you can see that for this system I use the `pulse` audio driver and have the `Buffer size` set to 10 milliseconds and `Fragment size` set to very small. +
+Sound configuration will require tuning for the computer you use it on. +
+In the screenshot below my system uses a `pulse` audio driver with `Buffer size` set to 10 milliseconds and `Fragment size` set to very small. +
 These 3 settings can make or break the audio quality. +
 image:images/software/vsid-soundsettings-linux-sdl2.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/vsid-soundsettings-linux-sdl2.png",width="600"] +
 To get to these settings follow the following settings path: +
@@ -186,7 +187,7 @@ To get to these settings follow the following settings path: +
 `Sound settings` => `Fragment size` => Select the size you want to use +
 *SID configuration* +
 For any audio to come out of the board you _need_ to select USBSID-Pico as SID engine. +
-If you want to use more the one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
+If you want to use more than one SID then you need to select the amount of `Extra SIDs` and set their I/O addresses. +
 image:images/software/vsid-sidsettings-linux-sdl2.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/vsid-sidsettings-linux-sdl2.png",width="600"]
 To get to these settings follow the following settings path: +
 `SID settings` => `SID model` => `USBSID-Pico` +
@@ -199,7 +200,7 @@ To get to these settings follow the following settings path: +
 This section covers the use of USBSID-Pico with `jsidplay2`
 
 ==== Settings
-After starting JSidplay2 you can choose USBSID-Pico from the dropdown menu that says emulation and set the board to mono or stereo using the settings dropdown
+After starting JSidplay2 you can choose USBSID-Pico from the dropdown menu that says emulation and set your board to mono or stereo using a settings dropdown
 
 image:images/software/jsidplay2-sid-config.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/jsidplay2-sid-config.png",width="600"]
 image:images/software/jsidplay2-usbsid-config.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/jsidplay2-usbsid-config.png",width="600"]
@@ -207,7 +208,7 @@ image:images/software/jsidplay2-usbsid-config.png[link="https://github.com/LouDn
 ==== c64jukebox
 `c64jukebox` website that runs on `jsidplay2` available at https://haendel.ddns.net:8443/static/c64jukebox.vue
 
-To enable USBSID-Pico in a WebUSB supporting browser (like Chrome) click on the `Hardware` tab and then click `Connect` in the USBSID-Pico box. After connecting search for any SID file in the search tab and click the play button.
+To enable USBSID-Pico in a WebUSB supporting browser (like Chrome) open the `Hardware` tab and then click `Connect` in its USBSID-Pico box. After connecting search for any SID file in the search tab and click its play button.
 
 WARNING: Because this play method is not perfected yet there will be delays when selecting a follow up tune and pressing stop or pause. This can be circumvented enabling `use await for USBSID write` on the Hardware tab, but this will severely impact playing tunes that rely on timing
 
@@ -217,43 +218,81 @@ image:images/software/c64jukebox-usbsid-config.png[link="https://github.com/LouD
 <<<
 
 === Denise
-This section covers the use of USBSID-Pico with the C64 emulator of `Denise`
+This section covers use of USBSID-Pico with the C64 emulator of `Denise`
 
 ==== USBSID settings
-Open the C64 settings menu and go to the audio tab. Under this tab on the left side you will see an `USBSID-Pico` option +
+Open the C64 settings menu and go to its audio tab. Under this tab on the left side you will see an `USBSID-Pico` option +
 Here you can enable or disable the use of USBSID-Pico. If you have any audio issue you can try to increase the buffer and diff sizes.
 image:images/software/denise-usbsid-config.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/denise-usbsid-config.png",width="600"]
 
 ==== SID settings
-Open the C64 settings menu and go to the audio tab. Under this tab on the left side you will see a `Chip` option +
-Here you can configure the amount of SID's you have on the board. Be sure to try the different settings for better output.
+Open the C64 settings menu and go to its audio tab. Under this tab on the left side you will see a `Chip` option +
+Use this option to configure the amount of SID's you have on your board. Be sure to try the different settings for better output.
 image:images/software/denise-sid-config.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/denise-sid-config.png",width="600"]
 
 [%always]
 <<<
 
 === Network SID Device (NSD) clients (ACID 64, JSidplay2, SIDPlay & USBSID-Player)
-`pico_w` and `pico2_w` firmware builds compiled with `_net` appear on the LAN as a Network SID Device server, the protocol ACID 64, JSidplay2, SIDPlay and USBSID-Player speak as network clients. No driver, libusb or WebUSB permission needed. Point the client at the board's IP address (or let it auto-discover the board, see below) and it plays like a USB-attached USBSID-Pico.
+`pico_w` and `pico2_w` firmware builds compiled with `_net` appear on your LAN as a Network SID Device server, the protocol ACID 64, JSidplay2, SIDPlay and USBSID-Player speak as network clients. No driver, libusb or WebUSB permission needed. Point a client at the board's IP address (or let it auto-discover this board, see below) and it plays like a USB-attached USBSID-Pico.
 
 ==== Discovery
-The board answers a UDP broadcast on port `6581` whose first 9 bytes are the ASCII string `SidDevice` with `SidDevice,<hostname>,<board description>`. ACID 64 and JSidplay2 use this to fill their device lists. If the board doesn't show up automatically, use its configured hostname or IP directly. The responder listens on UDP port `6581`, also when the TCP port is changed, and can be switched off with the `Discovery Enabled` setting, see the `USBSID-Pico-firmware-manual` file. The board's IP address is printed by `cfg_usbsid -wifis`.
+Your board answers a UDP broadcast on port `6581` whose first 9 bytes are the ASCII string `SidDevice` with `SidDevice,<hostname>,<board description>`. ACID 64 and JSidplay2 use this to fill their device lists. If the board doesn't show up automatically, use its configured hostname or IP directly. This responder listens on UDP port `6581`, also when your TCP port is changed, and can be switched off with its `Discovery Enabled` setting, see the `USBSID-Pico-firmware-manual` file. The board's IP address is printed by `cfg_usbsid -wifis`.
 
 ==== Connecting
-Add the board as a Network SID Device host in the client's settings using its IP address and port `6581` (the default, configurable with the `cfg_usbsid` commandline tool). USB stays fully functional at the same time. Whichever transport writes to the SID bus first keeps it until it goes idle. A network client and a USB client can share the board but only one drives the SID chips at a time.
+Add your board as a Network SID Device host in your client's settings using its IP address and port `6581` (its default, configurable with the `cfg_usbsid` commandline tool). USB stays fully functional at the same time. Whichever transport writes to the SID bus first keeps it until it goes idle. A network client and a USB client can share a board but only one drives the SID chips at a time.
 
 ==== Multi-SID
-The register byte the NSD protocol sends is the USBSID-Pico SID address space (`0x00-0x1F` SID 1, `0x20-0x3F` SID 2, `0x40-0x5F` SID 3, `0x60-0x7F` SID 4), and 2SID and 4SID tunes address the correct socket without extra configuration. The protocol itself addresses up to 16 SIDs. Accesses to SID 5 and up, and to chips on a disabled socket, are ignored but keep their delay, reads of them return `0x00`.
+A register byte in an NSD request is the USBSID-Pico SID address space (`0x00-0x1F` SID 1, `0x20-0x3F` SID 2, `0x40-0x5F` SID 3, `0x60-0x7F` SID 4), and 2SID and 4SID tunes address a correct socket without extra configuration. The protocol itself addresses up to 16 SIDs. Accesses to SID 5 and up, and to chips on a disabled socket, are ignored but keep their delay, reads of them return `0x00`.
 
 ==== Write buffer
-The board queues up to 4096 writes. It answers `BUSY` when about 160 ms (PAL) of cycles are queued and accepts writes again below about 120 ms. Reads, resets and clock changes wait until the queued writes are played, a SID detect read cannot overtake the writes before it.
+The board queues writes of a client. It answers `BUSY` when queued cycles pass an upper limit and accepts writes again below the lower limit. Reads, resets and clock changes wait until queued writes are played, a SID detect read cannot overtake the writes before it.
+
+Write buffers are larger on the Pico 2 W. The Pico W (RP2040) did not get this buffer increase and keeps its smaller values:
+
+[cols="2,2,2"]
+|===
+|NSD buffer (times are PAL) |Pico 2 W and Pico 2 USB network (RP2350) |Pico W (RP2040)
+
+|Write ring
+|16384 entries
+|4096 entries
+
+|Largest NSD packet payload
+|16384 bytes
+|1024 bytes
+
+|`BUSY` above
+|about 600 ms of queued cycles
+|about 160 ms of queued cycles
+
+|Writes accepted again below
+|about 500 ms of queued cycles
+|about 120 ms of queued cycles
+
+|TCP receive window
+|16 segments
+|8 segments
+|===
+
+`BUSY` also comes with fewer than 256 free ring entries. Tunes above about 540 (Pico 2 W) or 480 (Pico W) writes per PAL frame reach this before a time limit, the ring then holds less than times in this table. USB network builds exist for the Pico 2 only.
+
+On a Pico W this has the following consequences:
+
+* a board queues less audio to bridge a delay on the network
+* demanding tunes with many writes per frame can skip
+* a poor WiFi connection makes tunes skip
+* a packet with a payload over 1024 bytes is answered with `ERROR` and discarded as a whole, nothing of it is played. Set the packet size of a client to 1024 bytes or less
+
+A Pico 2 W is recommended for NSD over WiFi.
 
 ==== Timing and reset
-The delay of a write is the number of C64 cycles since the previous event, as the NSD protocol describes it. Firmware v0.9.1 and newer takes one cycle off the delay of every write and read it plays, the cycle the bus access itself costs, a client needs no correction of its own. A delay of `0` stays `0`. `TRY_DELAY` adds idle time without a bus write. `TRY_RESET` pulses the reset line, clears the registers of every configured SID and sets the volume. A clone chip can keep its registers over a reset pulse alone. +
-`FLUSH` and the end of an NSD session mute the SID chips and clear the FM OPL device, also when a client drops the link without sending `FLUSH`. The mute is skipped while USB holds the SID bus. +
+A write delay counts C64 cycles since its previous event, as the NSD protocol describes it. Firmware v0.9.1 and newer takes one cycle off every write and read delay it plays, the cycle a bus access itself costs, a client needs no correction of its own. A delay of `0` stays `0`. `TRY_DELAY` adds idle time without a bus write. `TRY_RESET` pulses the reset line, clears registers of every configured SID and sets its volume. A clone chip can keep its registers over a reset pulse alone. +
+`FLUSH` and the end of an NSD session mute SID chips and clear an FM OPL device, also when a client drops its link without sending `FLUSH`. This mute is skipped while USB holds the SID bus. +
 A clock change with `TRY_SET_CLOCK` stays in force until another change, as it does over USB.
 
 ==== FM OPL
-The FM OPL socket is reached with `TRY_WRITE_EX` address `$DF40` is the FM OPL address/index port and `$DF50` the data port, one entry per port write, a register write is two entries. The client enables the device with `TRY_SET_FM_OPL`, which resets the chip when it turns a disabled device on and clears it when it turns an enabled device off. Enabling an enabled device or disabling a disabled one answers OK and leaves the chip alone. Enabling on a board without an FM OPL socket answers an error. Other `$DFxx` addresses are ignored but keep their delay. USBSID-Player v1.4.0 and older do not play FM OPL over NSD against this firmware.
+The FM OPL socket is reached with `TRY_WRITE_EX`: address `$DF40` is an FM OPL address/index port and `$DF50` its data port, one entry per port write, a register write is two entries. A client enables this device with `TRY_SET_FM_OPL`, which resets its chip when it turns a disabled device on and clears it when it turns an enabled device off. Enabling an enabled device or disabling a disabled one answers OK and leaves the chip alone. Enabling on a board without an FM OPL socket answers an error. Other `$DFxx` addresses are ignored but keep their delay. USBSID-Player v1.4.0 and older do not play FM OPL over NSD against this firmware.
 
 ==== Audio-domain settings
 Commands that only make sense for a software SID emulator (sample rate, stereo positioning, per-channel level, fade in/out) are accepted and acknowledged but have no effect on real hardware. The audio path (mono/stereo switch, SID socket configuration) is controlled over USB/WebUSB.

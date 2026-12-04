@@ -25,7 +25,7 @@ Out of the box, without touching any configuration:
 
 - *Channel 1* uses all voices on all configured SIDs, fully polyphonic (up to 12 voices on a 4-SID board). Plug in a keyboard and play.
 - *Channels 2-5* get one SID chip each (channel 2 -> SID 1, channel 3 -> SID 2, through channel 5 -> SID 4), 3-voice polyphonic within that chip. One instrument per channel, one channel per chip.
-- *Channels 6-16* are disabled (no voice mask) until you assign them yourself.
+- *Channels 6-16* are disabled for SID voices (no voice mask), no CC, SysEx or config command assigns one.
 - All channels default to a plain triangle wave with full sustain, a note is audible without sending a waveform or envelope CC first
 
 If your board has an FMOpl-capable chip installed, see <<FMOpl>> below. It is a separate instrument with a smaller set of controls.
@@ -34,32 +34,32 @@ If your board has an FMOpl-capable chip installed, see <<FMOpl>> below. It is a 
 == Notes, velocity and aftertouch
 Standard MIDI Note On / Note Off (`0x90`/`0x80`) trigger and release voices. A Note On with velocity 0 is a Note Off, like most keyboards send under running status.
 
-Velocity does nothing to the sound by default (a velocity curve cannot stomp on the channel volume CC). Turn `CC_VELM` on (see the table below) to let velocity scale the decay stage (higher velocity = punchier, shorter decay).
+Velocity does nothing to the sound by default (a velocity curve cannot stomp on channel volume CC). Turn `CC_VELM` on (see the table below) to let velocity scale its decay stage (higher velocity = punchier, shorter decay).
 
-Channel Aftertouch (`0xD0`) and Polyphonic Key Pressure (`0xA0`, applied channel-wide) both drive the target `at_target` selects for that channel. Default is filter cutoff, a loaded patch can set channel volume or LFO depth (vibrato-on-pressure).
+Channel Aftertouch (`0xD0`) and Polyphonic Key Pressure (`0xA0`, applied channel-wide) both drive filter cutoff of that channel. Firmware also defines channel volume and `AT_VIBRATO` (vibrato-on-pressure) targets, no CC, SysEx or config command selects them.
 
-Pitch Bend (`0xE0`) bends all voices held on the channel live, using the bend range of the channel in semitones (2 by default or as set by the loaded patch, there is no CC for bend range).
+Pitch Bend (`0xE0`) bends all voices held on a channel live, using the bend range of that channel in semitones (2 by default or as set by a loaded patch, there is no CC for bend range).
 
 
 == Channel routing
 Every MIDI channel (1-16) has independent routing, separate from the loaded patch:
 
-- *Voice mask* ~ which of the voice slots (up to 12 on a 4-SID board, 3 per chip) the channel may use. Set up out of the box (see <<Quick start>>). Configured with the USBSID-Pico config tool, there is no MIDI CC for it.
-- *SID / voice overrides* ~ `CC_SID1`-`CC_SID4` and `CC_VCE1`-`CC_VCE3` narrow the voice mask of a channel to one chip or one voice position, the configured mask stays untouched. Send any nonzero value to select, `0` to go back to the full mask.
+- *Voice mask* ~ which of the voice slots (up to 12 on a 4-SID board, 3 per chip) a channel may use. Set up out of the box (see <<Quick start>>), no CC, SysEx or config command changes it.
+- *SID / voice overrides* ~ `CC_SID1`-`CC_SID4` and `CC_VCE1`-`CC_VCE3` narrow a voice mask of a channel to one chip or one voice position, the configured mask stays untouched. Send any nonzero value to select, `0` to go back to the full mask.
 - *Polyphony* ~ `CC_MONO`/`CC_POLY` switch a channel between monophonic and fully polyphonic (within what it may use) and silence held notes on the switch. `CC_SPLY` does the same without cutting off playing notes.
-- *Steal behaviour* ~ with no free voices the oldest held note is stolen by default. This is a config tool setting, there is no CC.
+- *Steal behaviour* ~ with no free voices the oldest held note is stolen. No CC, SysEx or config command changes this.
 
 
 == Control Change reference
-All CC numbers below are the *compiled-in defaults* (`repo/src/midi_defs.h`, `MIDI_DEFAULT_CCVALUES_INIT`). The CC map can be reconfigured (saved with the rest of the MIDI flash blob, see <<Saving your settings>>). If a CC below does nothing, check the CC map of your board.
+All CC numbers below are the *compiled-in defaults* (`src/midi/midi_defs.h`, `MIDI_DEFAULT_CCVALUES_INIT`). This CC map can be reconfigured (saved with the rest of its MIDI flash blob, see <<Saving your settings>>). If a CC below does nothing, check the CC map of your board.
 
 [NOTE]
 ====
-The default CC numbers changed in this firmware version to follow the MIDI 1.0 Control Change assignments. A CC map saved by older firmware is replaced by the new defaults on first boot. Controllers and scripts that use the old numbers need updating.
+Default CC numbers changed in this firmware version to follow the MIDI 1.0 Control Change assignments. A CC map saved by older firmware is replaced by the new defaults on first boot. Controllers and scripts that use the old numbers need updating.
 ====
 
 === Voice waveform and envelope
-Each channel has one live template (waveform, envelope, pulse width) that is applied to each new note and pushed live to the notes held on the channel. A waveform or envelope CC change is heard on a held chord immediately.
+Each channel has one live template (waveform, envelope, pulse width) that is applied to each new note and pushed live to notes held on the channel. A waveform or envelope CC change is heard on a held chord immediately.
 
 [cols="1,1,3"]
 |===
@@ -72,13 +72,13 @@ Each channel has one live template (waveform, envelope, pulse width) that is app
 |24 |`CC_TEST` |Toggle the test bit
 |25 |`CC_RMOD` |Toggle ring modulation
 |26 |`CC_SYNC` |Toggle hard sync
-|27 |`CC_GATE` |Manual gate open/close on all voices the channel holds, separate from the automatic note-on/note-off gate. For holding a drone open
+|27 |`CC_GATE` |Manual gate open/close on all voices a channel holds, separate from the automatic note-on/note-off gate. For holding a drone open
 |73 |`CC_ATT` |Attack
 |75 |`CC_DEC` |Decay
 |70 |`CC_SUS` |Sustain
 |72 |`CC_REL` |Release
 |1  |`CC_PWM` |Pulse width (modulation wheel on most controllers), only audible with the pulse waveform active
-|28 |`CC_NOTE`|One-shot manual pitch entry for the notes the channel holds
+|28 |`CC_NOTE`|One-shot manual pitch entry for notes the channel holds
 |===
 
 Waveform bits can be combined like on real SID hardware. Turning on more than one gives the thick, slightly metallic combined-waveform sound of a real chip.
@@ -95,7 +95,7 @@ Filter and volume are chip wide registers ~ a CC in this section affects all SID
 |16 |`CC_FLT1` |Route voice 1 through the filter
 |17 |`CC_FLT2` |Route voice 2 through the filter
 |18 |`CC_FLT3` |Route voice 3 through the filter
-|19 |`CC_FLTE` |Route the external input through the filter
+|19 |`CC_FLTE` |Route external input through the filter
 |83 |`CC_3OFF` |Disconnect voice 3 from the output entirely
 |82 |`CC_HPF`  |Enable the high-pass filter mode
 |81 |`CC_BPF`  |Enable the band-pass filter mode
@@ -128,7 +128,7 @@ On real SID hardware a voice routed into the filter (`CC_FLT1`-`3`/`CC_FLTE`) gi
 |===
 
 === Modulation and timing
-One LFO, one arpeggiator and one portamento (glide) engine per channel, driven by a shared 1kHz tick. A loaded patch (see <<Patches>>) sets the same fields. A live CC change overwrites the patch values until the following Program Change.
+One LFO, one arpeggiator and one portamento (glide) engine per channel, driven by a shared 1kHz tick. A loaded patch (see <<Patches>>) sets the same fields. A live CC change overwrites patch values until the following Program Change.
 
 [cols="1,1,3"]
 |===
@@ -138,18 +138,18 @@ One LFO, one arpeggiator and one portamento (glide) engine per channel, driven b
 |76 |`CC_LFOR` |LFO rate
 |77 |`CC_LFOD` |LFO depth, `0` turns the LFO off (an idle LFO costs nothing)
 |103 |`CC_LFOT` |LFO destination: pitch, pulse width, or filter cutoff
-|5 |`CC_PORT` |Portamento (glide) time, `0` is off. A new note glides in from the previous note of the channel
+|5 |`CC_PORT` |Portamento (glide) time, `0` is off. A new note glides in from the previous note of its channel
 |113 |`CC_ARPM` |Arpeggiator pattern: up, down, up/down, random, as-played, or table (see <<Arp-tables,Arp tables>>)
 |114 |`CC_ARPR` |Arpeggiator rate, free-running unless a MIDI clock is present, then read as a clock division
 |115 |`CC_ARPO` |Arpeggiator octave range (repeats the held pattern up to 3 extra octaves), ignored in table mode, see <<Arp-tables,Arp tables>>
 |112 |`CC_ARPE` |Arpeggiator on/off for this channel, held notes feed the arpeggiator input pattern while on
-|116 |`CC_ARPT` |Arp table select (0-15), the table slot the `CC_ARPM` table pattern reads. Needs table mode, see <<Arp-tables,Arp tables>>
+|116 |`CC_ARPT` |Arp table select (0-15), a table slot the `CC_ARPM` table pattern reads. Needs table mode, see <<Arp-tables,Arp tables>>
 |===
 
-If PAL/PWM LFO pitch modulation is set as aftertouch target (`AT_VIBRATO`), channel pressure becomes a vibrato-on-pressure controller without touching `CC_LFOD`.
+Aftertouch target `AT_VIBRATO` sets LFO 1 depth from channel pressure without touching `CC_LFOD`, no CC, SysEx or config command selects it.
 
 === Second LFO
-A second LFO of the same shape, stacked on top of the first. If both LFOs target the same destination their outputs add before the register write, two LFOs on pitch sum into one combined vibrato.
+A second LFO of that same shape, stacked on top of the first. If both LFOs target the same destination their outputs add before a register write, two LFOs on pitch sum into one combined vibrato.
 
 [cols="1,1,3"]
 |===
@@ -161,20 +161,20 @@ A second LFO of the same shape, stacked on top of the first. If both LFOs target
 |90 |`CC_LFO2T` |LFO 2 destination: pitch, pulse width, or filter cutoff
 |===
 
-Everything above for LFO 1 (idle at depth 0, patch and live CC interaction, `AT_VIBRATO`) applies to LFO 2 independently.
+Everything above for LFO 1 (idle at depth 0, patch and live CC interaction) applies to LFO 2 independently.
 
 === Unison
-Stacks 3 oscillators onto one note for a thicker, detuned unison sound (MBSID Lead engine style). A SID chip has 3 oscillators: unison on a channel makes each note use all 3 voices of one chip, dropping that chip from 3-voice polyphony to monophonic. If no SID in the channel mask has all 3 voices free, the note is refused and nothing else is stolen.
+Stacks 3 oscillators onto one note for a thicker, detuned unison sound (MBSID Lead engine style). A SID chip has 3 oscillators: unison on a channel makes each note use all 3 voices of one chip, dropping that chip from 3-voice polyphony to monophonic. If no SID in a channel mask has all 3 voices free, the note is refused and nothing else is stolen.
 
 [cols="1,1,3"]
 |===
 |CC |Name |What it does
 
 |93 |`CC_UNIS` |Unison mode on/off for this channel (`>= 64` = on, `< 64` = off), only affects the *following* note-on
-|94 |`CC_UDET` |Detune spread (0-127 range but takes the full 0-255 byte), `0` = no detune, higher values spread the outer two oscillators, up to roughly a semitone at full spread
+|94 |`CC_UDET` |Detune spread (0-127 range but takes a full 0-255 byte), `0` = no detune, higher values spread the outer two oscillators, up to roughly a semitone at full spread
 |===
 
-The center oscillator plays the struck pitch, the other two are detuned up and down around it by the spread amount. Waveform, envelope and pulse width CCs and patch fields apply to all 3 oscillators together. They cannot get different waveforms or envelopes.
+A center oscillator plays a struck pitch, the other two are detuned up and down around it by this spread amount. Waveform, envelope and pulse width CCs and patch fields apply to all 3 oscillators together. They cannot get different waveforms or envelopes.
 
 === Panic and reset
 [cols="1,1,3"]
@@ -200,25 +200,25 @@ Only relevant on a firmware build with `_em` (Cynthcart or SID SYNTH running thr
 |119 |`CC_CRE` |Reset the embedded application (Cynthcart or SID SYNTH)
 |===
 
-While Cynthcart or SID SYNTH is running it receives every other MIDI message and takes over the CC numbers used elsewhere in this document (filter, envelope, tremolo, waveform selection, ...). The channel routing, the patches and the CC map of this document do not apply until the application is stopped. See the Cynthcart manual for the Cynthcart CC list. SID SYNTH uses its own CC numbers (for example 70-76 for the envelope and cutoff, 85-87 for the filter and envelope retrigger), see `USBSID-Pico-Embedded-C64-Midi-Applications-manual`. +
-Which of the two applications is started is chosen with the config item `Midi.emulator_app`, with `cfg_usbsid -sapp <0 Cynthcart, 1 SID SYNTH>` or with the SysEx command `SYSEX_EMULATOR` in <<Authoring your own patches over SysEx>>. The manual for the embedded applications also lists the Windows SID SYNTH Editor and its VST3 plugin.
+While Cynthcart or SID SYNTH is running it receives every other MIDI message and takes over the CC numbers used elsewhere in this document (filter, envelope, tremolo, waveform selection, ...). Channel routing, patches and the CC map of this document do not apply until that application is stopped. See the Cynthcart manual for its CC list. SID SYNTH uses its own CC numbers (for example 70-76 for envelope and cutoff, 85-87 for filter and envelope retrigger), see `USBSID-Pico-Embedded-C64-Midi-Applications-manual`. +
+Which of the two applications is started is chosen with config item `Midi.emulator_app`, with `cfg_usbsid -sapp <0 Cynthcart, 1 SID SYNTH>` or with SysEx command `SYSEX_EMULATOR` in <<Authoring your own patches over SysEx>>. The manual for embedded applications also lists a Windows SID SYNTH Editor and its VST3 plugin.
 
 === Deprecated
-The old copy/link voice or SID family (`CC_CVCE`/8, `CC_CSID`/9, `CC_LVCE`/40, `CC_LSID`/56) is removed, no field is left in the CC map. CC numbers 8, 9, 40 and 56 are unassigned and silently ignored like any other CC without a handler.
+The old copy/link voice or SID family (`CC_CVCE`/8, `CC_CSID`/9, `CC_LVCE`/40, `CC_LSID`/56) is removed, no field is left in this CC map. CC numbers 8, 9, 40 and 56 are unassigned and silently ignored like any other CC without a handler.
 
 === Not wired
-`CC_BMSB`/`CC_BLSB` (Bank Select MSB/LSB) and `CC_MOD`/`CC_MODL` (a second Modulation Wheel MSB/LSB pair, separate from `CC_PWM`) exist in the CC map but have no default number (`0xFF`/255, outside the valid 0-127 range) and no handler. Bank Select has nothing to select, Program Change reaches all 32 patches. Listed for completeness.
+`CC_BMSB`/`CC_BLSB` (Bank Select MSB/LSB) and `CC_MOD`/`CC_MODL` (a second Modulation Wheel MSB/LSB pair, separate from `CC_PWM`) exist in the CC map but have no default number (`0xFF`/255, outside valid 0-127 range) and no handler. Bank Select has nothing to select, Program Change reaches all 32 patches. Listed for completeness.
 
 
 === Remapping CCs
-The CC numbers above can be changed at run time over SysEx, without the config tool. There is one global CC map, shared by all 16 MIDI channels. Each function has an id (0-63) and a CC number assigned to it.
+CC numbers above can be changed at run time over SysEx, without the config tool. There is one global CC map, shared by all 16 MIDI channels. Each function has an id (0-63) and a CC number assigned to it.
 
 Rules:
 
 * Ids 0-51 (`CC_NOTE` up to and including `CC_FMEN`) are remappable. Ids 52-63 are fixed: a SET on them is refused.
 * A target CC number must be 0-119. The numbers 117-119 (embedded application) are refused on every build, 120-127 are refused as well.
 * A target CC number that another id already uses, fixed ids included, is refused. Nothing is stolen from the other function. To swap two functions, unassign one first.
-* Target `0xFF` unassigns a function: no CC reaches it any more. Channel aftertouch to filter or volume keeps working.
+* Target `0xFF` unassigns a function: no CC reaches it any more. Channel aftertouch to filter keeps working.
 * A refused SET gives no reply and changes nothing. Send a DUMP to check the result.
 
 Value bytes are sent as two nibbles, high nibble first (a CC number of 40 = `0x28` is sent as `02 08`).
@@ -239,7 +239,7 @@ Example, move noise waveform (`CC_NOIS`, id 2) to CC 40 on Linux with ALSA:
 amidi -p hw:X -S 'F0 50 2C 02 02 08 F7'
 ----
 
-The map lives in RAM until `SYSEX_MIDI_SAVE`, see <<Saving your settings>>. The demos and the CC charts in this manual assume the default map. `patch-editor/patch_editor.py` has a CC map tab to edit, send and read the map.
+The map lives in RAM until `SYSEX_MIDI_SAVE`, see <<Saving your settings>>. Demos and CC charts in this manual assume the default map. `examples/midi/tools/patch_editor.py` has a CC map tab to edit, send and read the map.
 
 Function ids, default CC numbers and whether the id can be remapped:
 
@@ -317,7 +317,7 @@ Function ids, default CC numbers and whether the id can be remapped:
 == Patches
 A patch is a saved timbre: waveform, envelope, pulse width, filter settings, LFO, arpeggiator and pitch bend range in one go. One MIDI Program Change (`0xC0`) selects it. Programs 0-31 map to the 32 patch slots, 32-127 do nothing (no Bank Select, Program Change reaches all 32).
 
-Loading a patch changes the current template of the channel and pushes it live to the voices held on it, like a live CC change of the same fields. Routing (voice mask, polyphony, overrides) stays untouched, a patch is a sound.
+Loading a patch changes the current template of a channel and pushes it live to voices held on it, like a live CC change of these same fields. Routing (voice mask, polyphony, overrides) stays untouched, a patch is a sound.
 
 === Factory patches
 Patch 0 is the compiled-in channel default (plain triangle, full sustain), selecting it changes nothing audible. Patches 1-15 are a factory set to play on a fresh board:
@@ -353,11 +353,11 @@ Patches can be written, read back, saved and reset over MIDI without the config 
 |Byte |Command |What it does
 
 |`0x20` |`SYSEX_MIDI_PATCH_LOAD` |`F0 50 20 <slot> <48 nibbles> F7` ~ writes one patch into RAM. `<slot>` is 0-31.
-|`0x21` |`SYSEX_MIDI_PATCH_DUMP` |`F0 50 21 <slot> F7` ~ asks the device to send the current data of that patch back over MIDI (as a `0x22` message)
+|`0x21` |`SYSEX_MIDI_PATCH_DUMP` |`F0 50 21 <slot> F7` ~ asks the device to send current data of that patch back over MIDI (as a `0x22` message)
 |`0x22` |`SYSEX_MIDI_PATCH_DATA` |Device -> host response to a `0x21` request, same 48-nibble shape as `0x20` input
-|`0x2A` |`SYSEX_MIDI_PATCH_SAVE` |`F0 50 2A <channel> <slot> F7` ~ the inverse of LOAD, captures the current live state of the given channel into a patch slot, RAM only
+|`0x2A` |`SYSEX_MIDI_PATCH_SAVE` |`F0 50 2A <channel> <slot> F7` ~ inverse of LOAD, captures the current live state of a given channel into a patch slot, RAM only
 |`0x2C`-`0x2F` |`SYSEX_MIDI_CCMAP_SET`/`DUMP`/`DATA`/`RESET` |CC map commands, see <<Remapping CCs>>
-|`0x30` |`SYSEX_EMULATOR` |`F0 50 30 <op> [app] F7` ~ `_em` firmware only, op 0 stops, 1 starts and 2 restarts the embedded C64 application, the optional `[app]` (0 Cynthcart, 1 SID SYNTH) selects the application first, RAM only. Works with MIDI disabled in the config
+|`0x30` |`SYSEX_EMULATOR` |`F0 50 30 <op> [app] F7` ~ `_em` firmware only, op 0 stops, 1 starts and 2 restarts the embedded C64 application, optional `[app]` (0 Cynthcart, 1 SID SYNTH) selects an application first, RAM only. Works with MIDI disabled in the config
 |`0x10` |`SYSEX_MIDI_SAVE` |`F0 50 10 F7` ~ persists all patches and the routing of every channel to flash
 |`0x11` |`SYSEX_MIDI_LOAD` |`F0 50 11 F7` ~ reloads the last saved data (also runs at boot and on a MIDI System Reset)
 |`0x12` |`SYSEX_MIDI_RESET` |`F0 50 12 F7` ~ erases all saved slots and resets all patches and channels to compiled defaults
@@ -367,12 +367,12 @@ Each patch field is sent as nibble bytes (values `0x00`-`0x0F`, 7-bit safe), 48 
 
 `SYSEX_MIDI_PATCH_LOAD` only changes RAM, send `SYSEX_MIDI_SAVE` afterwards to keep it over a reboot. Loading a patch into slot 0-15 overwrites a factory instrument in RAM until the following `SYSEX_MIDI_LOAD`, reboot or `SYSEX_MIDI_RESET`. Slots 0-15 are pre-populated and can be overwritten.
 
-The easiest way to build patches is `patch-editor/patch_editor.py` in this repository, a small graphical tool with a knob/slider/switch for each field above, Send/Read buttons and an importer for `.s3i`/`.op2`/`.wopl` instrument files (see its help text for FMOpl banks). It has a raw-hex box for pasting a SysEx line from anywhere, including `patch-editor/midibox_sid_presets.md` with roughly 500 MIDIbox SID V2 presets converted to the patch format of this firmware, ready to paste and try.
+The easiest way to build patches is `examples/midi/tools/patch_editor.py` in this repository, a small graphical tool with a knob/slider/switch for each field above, Send/Read buttons and an importer for `.s3i`/`.op2`/`.wopl` instrument files (see its help text for FMOpl banks). It has a raw-hex box for pasting a SysEx line from anywhere, including `examples/midi/midibox_sid_presets.md` with roughly 500 MIDIbox SID V2 presets converted to the patch format of this firmware, ready to paste and try.
 
 
 [[Arp-tables]]
 == Arp tables
-A GoatTracker/SidWizard-style arp/chord table. A table is a short authored sequence of semitone offsets relative to the held root note of the arpeggiator (the first key pressed), a custom arpeggio shape beside the 5 fixed shapes (up, down, up/down, random, as-played). Timing (free-running or MIDI-clock-synced), the `CC_ARPR` rate/division and `CC_ARPE` on/off work the same for fixed shapes and tables. Only the offset that follows differs.
+A GoatTracker/SidWizard-style arp/chord table. A table is a short authored sequence of semitone offsets relative to a held root note of an arpeggiator (the first key pressed), a custom arpeggio shape beside 5 fixed shapes (up, down, up/down, random, as-played). Timing (free-running or MIDI-clock-synced), `CC_ARPR` rate/division and `CC_ARPE` on/off work the same for fixed shapes and tables. Only the offset that follows differs.
 
 There are 16 table slots with up to 16 steps each. Table 0 is a repeating major triad (`0, +4, +7` semitones) as default. Tables 1-15 start empty (0 steps), an arpeggiator in table mode plays nothing with an empty table.
 
@@ -381,7 +381,7 @@ Three things must line up for a table to play:
 
 . `CC_ARPT` picks the table slot (0-15) to read.
 . `CC_ARPM` set to "table" (top of its range, e.g. `127`) picks table mode as pattern shape. `CC_ARPT` alone does not switch the channel to table mode.
-. `CC_ARPE` turns the arpeggiator on for the channel.
+. `CC_ARPE` turns the arpeggiator on for that channel.
 
 `CC_ARPO` (octave range) is ignored in table mode, the steps of a table are fully authored.
 
@@ -397,21 +397,21 @@ Same manufacturer ID and LOAD/DUMP/DATA shape as patches and FMOpl patches:
 |`0x29` |`SYSEX_MIDI_ARPTABLE_DATA` |Device -> host response to a `0x28` request, also the `0x27` input
 |===
 
-18 fields per table, each sent as two nibbles: 16 step offsets (signed, `-128` to `+127` semitones, as the two nibbles of the raw byte) followed by loop start and step count, 36 nibbles in total. `step_count` `0` means the table is empty and the arpeggiator is silent in table mode. `loop_start` is the step the pattern jumps back to at the end, a table can have an intro before a repeating tail (e.g. steps 0-2 play once, then steps 1-2 loop with `loop_start = 1`, `step_count = 3`).
+18 fields per table, each sent as two nibbles: 16 step offsets (signed, `-128` to `+127` semitones, as two nibbles of the raw byte) followed by loop start and step count, 36 nibbles in total. `step_count` `0` means a table is empty and the arpeggiator is silent in table mode. `loop_start` is the step a pattern jumps back to at its end, a table can have an intro before a repeating tail (e.g. steps 0-2 play once, then steps 1-2 loop with `loop_start = 1`, `step_count = 3`).
 
-The "Arp Table" tab of `patch-editor/patch_editor.py` covers authoring visually, with a spinbox per step, loop-start/step-count sliders, Send/Read buttons and a one-click "Select on channel" action that sends `CC_ARPT` and sets `CC_ARPM` to table mode (still send `CC_ARPE` to turn the arpeggiator on).
+The "Arp Table" tab of `examples/midi/tools/patch_editor.py` covers authoring visually, with a spinbox per step, loop-start/step-count sliders, Send/Read buttons and a one-click "Select on channel" action that sends `CC_ARPT` and sets `CC_ARPM` to table mode (still send `CC_ARPE` to turn that arpeggiator on).
 
 Tables are saved/loaded/reset by the same `SYSEX_MIDI_SAVE`/`LOAD`/`RESET` as patches and channel routing, see <<Saving your settings>>.
 
 
 == Saving your settings
-`SYSEX_MIDI_SAVE`/`SYSEX_MIDI_LOAD`/`SYSEX_MIDI_RESET` (see above) persist the routing of all channels, all patches, all arp tables and the CC map to a dedicated flash region, separate from the general board configuration. A firmware reflash with the same layout keeps it. A firmware upgrade that changes the size of the saved data (a new field) falls back to compiled defaults.
+`SYSEX_MIDI_SAVE`/`SYSEX_MIDI_LOAD`/`SYSEX_MIDI_RESET` (see above) persist routing of all channels, all patches, all arp tables and the CC map to a dedicated flash region, separate from general board configuration. A firmware reflash with the same layout keeps it. A firmware upgrade that changes the size of saved data (a new field) falls back to compiled defaults.
 
 A MIDI System Reset (`0xFF`, a real-time status byte, no SysEx) reloads the last saved data, restoring your last saved sound. `SYSEX_MIDI_RESET` is the factory reset command.
 
 Channel volume (`CC_VOL`) is never saved or restored by these commands, a client (MIDI player, ASID, your sequencer) is expected to set it. A System Reset or fresh boot comes back at a flat, audible default volume, all patch, routing and arp table settings come back as saved.
 
-The CC map is saved by `SYSEX_MIDI_SAVE` with the rest. `SYSEX_MIDI_RESET` also restores the default map, a MIDI System Reset (`0xFF`) restores the saved map. Upgrading from an older saved MIDI state keeps channels, patches and arp tables, the CC map starts at the defaults. After going back to an older firmware and saving there, save once more after upgrading again to make sure the newest settings are the ones kept.
+This CC map is saved by `SYSEX_MIDI_SAVE` with the rest. `SYSEX_MIDI_RESET` also restores the default map, a MIDI System Reset (`0xFF`) restores a saved map. Upgrading from an older saved MIDI state keeps channels, patches and arp tables, the CC map starts at defaults. After going back to an older firmware and saving there, save once more after upgrading again to make sure your newest settings are the ones kept.
 
 
 [[FMOpl]]
@@ -419,11 +419,11 @@ The CC map is saved by `SYSEX_MIDI_SAVE` with the rest. `SYSEX_MIDI_RESET` also 
 Some USBSID-Pico configurations have an FMOpl-capable chip installed beside or in place of a SID, either real OPL2 silicon or the software emulation of a clone chip (for example SIDKick-pico FMOpl emulation). It is one chip slot on your board, separate from the SID voice pool: 2-operator FM synthesis, 9 simultaneous notes and a small set of MIDI controls. This section only applies if your board has one configured, check with the config tool if you are not sure.
 
 === Targeting a channel at FMOpl
-By default each MIDI channel targets a SID. `CC_FMEN` (CC 31) targets a channel at FMOpl: send `127` for FMOpl, `0` to go back to a SID. `CC_FMEN` overrides the SID voice mask/routing of the channel while on.
+By default each MIDI channel targets a SID. `CC_FMEN` (CC 31) targets a channel at FMOpl: send `127` for FMOpl, `0` to go back to a SID. `CC_FMEN` overrides SID voice mask/routing of the channel while on.
 
 *A channel needs `CC_FMEN` enabled before Program Change or notes on it reach the FMOpl chip.* Notes on a channel without `CC_FMEN` set do nothing on the OPL chip. A channel reset to SID with `CC_FMEN 0` plays through the SID pool as normal.
 
-`CC_FMEN` is sticky per-channel firmware state, it does not reset between songs. When using SID and FMOpl channels across pieces, reset each channel to the wanted target at the start of every song. See `patch-editor/strudel-demos/` for worked examples.
+`CC_FMEN` is sticky per-channel firmware state, it does not reset between songs. When using SID and FMOpl channels across pieces, reset each channel to a wanted target at the start of every song. See `examples/midi/strudel/` for worked examples.
 
 === FMOpl patches
 Program Change on an FMOpl-targeted channel selects one of 32 FMOpl patch slots, like the SID side but with a smaller patch shape: 2 FM operators (modulator and carrier) with multiplier, key-scale level/total-level, attack/decay, sustain/release and waveform each, plus a shared feedback/algorithm setting (classic FM/series or additive/parallel).
@@ -453,10 +453,10 @@ Authoring works like the SID side, manufacturer `0x50`:
 |`0x23` |`SYSEX_FMOPL_PATCH_LOAD` |`F0 50 23 <slot> <22 nibbles> F7` ~ writes one FMOpl patch into RAM
 |`0x24` |`SYSEX_FMOPL_PATCH_DUMP` |`F0 50 24 <slot> F7` ~ requests the data of that patch back
 |`0x25` |`SYSEX_FMOPL_PATCH_DATA` |Device -> host response to a `0x24` request, also the `0x23` input
-|`0x2B` |`SYSEX_FMOPL_PATCH_SAVE` |`F0 50 2B <channel> <slot> F7` ~ captures the current live FMOpl state of the given channel into a patch slot, RAM only
+|`0x2B` |`SYSEX_FMOPL_PATCH_SAVE` |`F0 50 2B <channel> <slot> F7` ~ captures the current live FMOpl state of a given channel into a patch slot, RAM only
 |===
 
-11 raw bytes per patch (2 operators x 5 fields plus one shared feedback/algorithm byte), 22 nibbles in total. These patches are not part of the `SYSEX_MIDI_SAVE`/`LOAD`/`RESET` flash persistence, they live in RAM and reset to the factory 6 on reboot. The FMOpl tab of `patch-editor/patch_editor.py` covers authoring like the SID side, including an importer for `.s3i` (Scream Tracker 3), `.op2` (DMX GENMIDI, used by Doom/Heretic/Hexen) and `.wopl` (OPL3BankEditor/libADLMIDI) instrument files.
+11 raw bytes per patch (2 operators x 5 fields plus one shared feedback/algorithm byte), 22 nibbles in total. These patches are not part of `SYSEX_MIDI_SAVE`/`LOAD`/`RESET` flash persistence, they live in RAM and reset to the factory 6 on reboot. An FMOpl tab of `examples/midi/tools/patch_editor.py` covers authoring like the SID side, including an importer for `.s3i` (Scream Tracker 3), `.op2` (DMX GENMIDI, used by Doom/Heretic/Hexen) and `.wopl` (OPL3BankEditor/libADLMIDI) instrument files.
 
 === Live control
 Three controls reach an FMOpl-targeted channel live, besides notes and Program Change:
@@ -466,8 +466,8 @@ Three controls reach an FMOpl-targeted channel live, besides notes and Program C
 |CC |Name |What it does
 
 |7 |`CC_VOL` |Channel volume, live, rewrites the loudness of all held notes immediately
-|1 |`CC_PWM` |Modulation wheel. OPL2 has no pulse width, this drives a live *modulator-only* brightness/FM-intensity boost. Raising it makes the modulator louder relative to the carrier for a brighter, more overtone-rich tone without touching overall volume
-|- |Pitch Bend (`0xE0`) |Live, same as the SID side, bends all held notes on the channel using its bend range
+|1 |`CC_PWM` |Modulation wheel. OPL2 has no pulse width, this drives a live *modulator-only* brightness/FM-intensity boost. Raising it makes a modulator louder relative to the carrier for a brighter, more overtone-rich tone without touching overall volume
+|- |Pitch Bend (`0xE0`) |Live, same as the SID side, bends all held notes on a channel using its bend range
 |===
 
 All other CCs with meaning on a SID-targeted channel (waveform bits, ADSR, filter, LFO, arpeggiator, ...) do nothing on an FMOpl-targeted channel, no OPL equivalent is wired up yet.
@@ -475,11 +475,11 @@ All other CCs with meaning on a SID-targeted channel (waveform bits, ADSR, filte
 === Known limitations
 - No LFO, arpeggiator or portamento on an FMOpl-targeted channel yet, only notes, Program Change, volume, mod wheel and pitch bend
 - Velocity is accepted but not used yet
-- A Program Change while a note is held does not change the timbre of that note (same as the SID side)
+- A Program Change while a note is held does not change timbre of that note (same as the SID side)
 - FMOpl patches are RAM only (no flash save/load/reset yet)
 
 === A note on tuning
-The clock rate that converts a MIDI note to chip pitch registers is hard to pin down. It depends on the chip/emulation in the FMOpl slot of your board and the compiled-in default is not confirmed on every configuration tested. If notes sound out of tune, the FMOpl tab of `patch-editor/patch_editor.py` has a live clock override with a held test note to dial it in by ear (see its help text). This is `SYSEX_FMOPL_SET_CLOCK` (`0x26`): `F0 50 26 <6 nibbles> F7`, a 3-byte (24-bit) big-endian clock value. An all-zero payload resets to the compiled-in default.
+The clock rate that converts a MIDI note to chip pitch registers is hard to pin down. It depends on a chip/emulation in an FMOpl slot of your board and the compiled-in default is not confirmed on every configuration tested. If notes sound out of tune, the FMOpl tab of `examples/midi/tools/patch_editor.py` has a live clock override with a held test note to dial it in by ear (see its help text). This is `SYSEX_FMOPL_SET_CLOCK` (`0x26`): `F0 50 26 <6 nibbles> F7`, a 3-byte (24-bit) big-endian clock value. An all-zero payload resets to the compiled-in default.
 
 
 == Development

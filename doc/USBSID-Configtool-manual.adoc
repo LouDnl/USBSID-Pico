@@ -20,11 +20,95 @@ include::disclaimer.adoc[]
 
 == About
 What is there to say, you can configure your board with this tool and it is self explanatory. +
-Prefer the command line? A CLI config tool (`cfg_usbsid`) is also available ~ see the `USBSID-Pico-firmware-manual` file for its usage.
+Prefer the command line? A CLI config tool (`cfg_usbsid`) is also available ~ see `USBSID-Pico-firmware-manual` for usage.
 
 
 == Drivers
 include::drivers.adoc[]
+
+
+== Requirements
+USBSID-Pico firmware 0.5.0-BETA or newer is required, 0.7.0-BETA or newer is advised. Several screens and settings need newer firmware, as listed per screen below.
+
+
+== Board selection
+image:images/configtool/screen-board-selection.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-board-selection.png",width="600"] +
+
+The Configtool connects to one board at a time.
+
+With one board attached, press `CONNECT`. With two or more boards attached, a `BOARD` dropdown appears left of both connection buttons. Choose a board, then press `CONNECT`. To change boards, press `DISCONNECT` first: a connected Configtool keeps its dropdown locked.
+
+=== Board list
+Each entry shows serial number and PCB version, for example `0123456789ABCDEF - v1.5`. A closed dropdown shows the last 8 characters of a serial number, its tooltip shows a full entry. A board with older firmware, which reports no PCB version in its USB product name, shows serial number and USB port instead.
+
+A board with an unreadable serial number is listed greyed as `<no serial>` and cannot be selected. It counts as an attached board. Another program using that board is a likely cause, mainly on Windows with the WinUSB driver. Close that program and open the dropdown again.
+
+While disconnected, a list refresh runs at start, every 5 seconds, when the dropdown opens and on `CONNECT`. A connected Configtool does not refresh it.
+
+=== Board choice
+No board is preselected, and no choice is saved between starts. A chosen board stays selected, on any USB port, while it and another board stay attached.
+
+* With two or more boards attached, `CONNECT` is disabled until a board is chosen, and a log line asks for that choice. A chosen board gone from the list clears that choice.
+* With only one board attached, `CONNECT` opens that board.
+
+=== Automatic reconnect
+The Configtool waits up to 20 seconds for that same board and reconnects after:
+
+* `+REBOOT` (save configuration and reboot)
+* `RESET MCU`
+* a changed `Clock link` setting
+* a lost connection
+
+Only a board with the same serial number is reconnected, never another board. A board with an unreadable serial number is not reconnected automatically. `DISCONNECT` or `CONNECT` ends a running wait. Choosing another board in the dropdown does not end it or change which board it waits for. While one board of two reboots, the dropdown can disappear until that board returns. `BOOTLOADER` disconnects without a reconnect.
+
+A connection counts as lost when its USB driver reports a missing device, or when a configuration read, a network configuration read or a configuration acknowledge check of the clone chip settings gets no reply.
+
+=== Limitations
+
+* On Linux, listing boards reads serial numbers from sysfs and opens no board. On Windows and macOS it opens each attached board for a short moment, also with a single board attached. This happens only while disconnected: every 5 seconds, and every second while waiting for a reconnect. A board in use by another program, such as VICE or a player, can be disturbed, the same as with `cfg_usbsid -lb` or `usplayer -lb`. Close the Configtool or connect it to another board if that happens.
+* Listing boards and connecting never run at the same time within one Configtool, a button can respond with a short delay. Another program opening a board at that moment can make `CONNECT` fail: press `CONNECT` again.
+* A failed `CONNECT` logs `Connection failed - board in use by another program`, `Connection failed - no access to board, check permissions or other programs` or, for any other open error, `Connection failed - device not found`.
+* Unplugging a connected, idle board can go unnoticed, with `CONNECTED` still shown. An action which reads from that board, such as `READ CFG`, detects its loss and starts the 20 second wait. Alternatively press `DISCONNECT`. Restart the Configtool if it stops responding after an unplug.
+* On Windows, report a failing `CONNECT` or a hanging `DISCONNECT` on the Configtool issues page, with log text.
+* A reboot can take longer than 20 seconds, for example when Windows installs a driver again after a changed USB layout. Press `CONNECT` once your board is listed.
+* The MIDI `CC MAP` and `PATCHES` tabs select a MIDI port by name, independent of which board is connected. With two or more boards attached that port can belong to another board. Attach only one board before changing MIDI settings or patches.
+* A board dropdown widens the title bar. In a narrow window its text can be cut off: widen your window, or hover over the dropdown for a full entry.
+* The Java JAR download without bundled driver needs USBSID Java driver 1.3.0 or newer.
+
+
+== Main window
+The window holds a title bar, a navigation panel on its left side, a selected screen, a button bar and a log.
+
+* *Title bar*: Configtool version, firmware version, PCB version, a status line for its last configuration action (loaded, written, applied, saved, confirmed, imported or exported) and the connection controls.
+* *Navigation panel*: one entry per screen. `NETWORK` and the clone chip entries appear only for boards which support them.
+* *Log*: messages about every action, including errors. Check it first when something does not work.
+
+After `CONNECT` your board configuration is loaded into the Configtool. Hover over a button or toggle to read what it does.
+
+=== Changing settings
+With firmware 0.7.0 or newer, a changed setting is written to board RAM at once. Press `SAVE CFG` or `+REBOOT` to keep it in flash. With older firmware, changes need `WRITE CFG`, then `APPLY CFG` or a save.
+
+=== Button bar
+[cols="1,3",options="header"]
+|===
+| Button | Action
+| `READ CFG` | Read active configuration from board RAM into the Configtool
+| `WRITE CFG` | Write the configuration to board RAM. Older firmware only
+| `APPLY CFG` | Apply the configuration in board RAM. Older firmware only
+| `SAVE CFG` | Save the active configuration to flash, then load and apply it
+| `+REBOOT` | Save to flash and reboot the board
+| `RELOAD` | Load the last saved configuration from flash and apply it
+| `SAVE INI` | Write the configuration to an `.ini` file on your computer
+| `LOAD INI` | Load an `.ini` file into the Configtool, without writing to your board
+| `RESET DEFAULTS` | Reset the board configuration to default settings, without asking for confirmation. Older firmware needs a reboot or power cycle to apply them
+|===
+
+`WRITE CFG` and `APPLY CFG` are also shown while disconnected.
+
+=== INI files
+INI files are compatible with `cfg_usbsid`. `LOAD INI` only fills in the Configtool. `READ CFG` or a reconnect replaces loaded values with those of the board. With firmware 0.7.0 or newer there is no button which writes a loaded file as a whole, only settings you change afterwards are sent, one at a time. To write a complete INI file to a board, use `cfg_usbsid --import-config`.
+
+Network settings and MIDI state are not stored in INI files.
 
 
 == Screens
@@ -34,40 +118,179 @@ image:images/configtool/screen-welcome.png[link="https://github.com/LouDnl/USBSI
 image:images/configtool/screen-welcome-connected-1.5.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-welcome-connected-1.5.png",width="600"] +
 image:images/configtool/screen-welcome-connected-1.3.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-welcome-connected-1.3.png",width="600"] +
 
+Shows a short introduction, firmware and PCB version of a connected board, PCB revision differences, credits, and links to GitHub and firmware releases.
+
 === v1.5 Sockets confirmation message
 image:images/configtool/screen-sockets-confirmation.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-sockets-confirmation.png",width="600"] +
+
+On PCB v1.5 and newer a banner can ask to verify the configuration. Socket power stays disabled until you press `CONFIRM`. Check chip types and voltages on the Sockets screen first, a wrong voltage can damage a real SID.
 
 === Sockets screen
 image:images/configtool/screen-sockets-1.5.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-sockets-1.5.png",width="600"] +
 image:images/configtool/screen-sockets-1.3.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-sockets-1.3.png",width="600"] +
 
+Both sockets have these settings:
+
+* *Enabled*: switch a socket on or off.
+* *Chiptype*: type of chip in that socket. Older firmware offers a shorter list.
+* *Dual SID mode*: two SIDs in one socket, clone chips only.
+* *SID 1 Type* and *SID 2 Type*: SID model per SID. `SID 2 Type` needs dual SID mode.
+
+With firmware 0.7.0 or newer, a connected board also shows chip voltage per socket and address and SID number per SID.
+
+*FM Opl* (needs a clone SID chip):
+
+* *FMOpl Enabled*: switch FMOpl on or off.
+* *FMOpl SID No.*: SID number (1 to 4) used for FMOpl, selectable while FMOpl is on (SET_CONFIG item 9, BOARD_FMOPL). That SID needs an assigned address, otherwise the board refuses it. With firmware 0.7.0 or newer, selecting Unknown (0) sends nothing and logs a warning: switch `FMOpl Enabled` off to clear an assignment.
+
+*Socket preset*: choose a preset and press `APPLY PRESET`. Available presets cover single, dual, triple and quad SID, mirrored, flipped and mixed setups. An applied preset is saved to flash. With `Preset auto detect` on, an auto detection runs during apply. On PCB v1.5 and newer a preset only survives a reboot with `Socket Change Detection on boot` and `Preset auto detect` switched off, both found on the Features screen.
+
 === Clock screen
 image:images/configtool/screen-clock.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-clock.png",width="600"] +
 
-*External Clock*: display only. The firmware detects an external clock source at startup and reports it in the configuration, it cannot be set from the Configtool.
-
-*Clock link*: enables or disables the board clock link (LINK_CLOCK command 0x84, state read from configuration byte 6 bit 1). The firmware saves the configuration and reboots the board when the value changes. The Configtool disconnects and the board must be reconnected afterwards.
+* *Clock Rate*: DEFAULT (1.000 MHz), PAL (0.985 MHz) or one of the NTSC and DREAN rates (1.023 MHz). Disabled with a locked or external clock.
+* *Lock Clock Rate*: prevents changes to the current rate.
+* *External Clock*: display only. Firmware detects an external clock source at startup, it cannot be set from the Configtool.
+* *Clock link*: enables or disables a board clock link (LINK_CLOCK command 0x84, state read from configuration byte 6 bit 1). A changed value makes firmware save its configuration and reboot, after which the Configtool reconnects, see <<Automatic reconnect>>. Needs a connected board.
 
 === LEDS screen
 image:images/configtool/screen-leds.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-leds.png",width="600"] +
+
+* *LED*: enable the onboard LED and its idle breathing effect.
+* *RGB LED*: enable the onboard RGB LED (when present) and its idle breathing effect, choose which SID it follows (Off, SID 1 to SID 4) and set brightness (0 to 255).
 
 === Features screen
 image:images/configtool/screen-features-1.5.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-features-1.5.png",width="600"] +
 image:images/configtool/screen-features-1.3.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-features-1.3.png",width="600"] +
 
-*USB RX ringbuffer*: buffers up to 8 incoming USB packets and prevents cracks on write-heavy tunes. Default on. Listed under ADVANCED next to Preset auto detect, written with the other settings (SET_CONFIG item 17) and stored in the ini file as `rx_ring` in the `[Features]` section. The setting applies after saving the configuration and rebooting the board. Available on firmware newer than v0.8.1.
+*USB protocols*: CDC (USB serial) and WebUSB are always on. MIDI and ASID can be switched off separately with firmware 0.7.0 or newer, older firmware has both always on.
 
-*Preset auto detect*: toggle under ADVANCED, written as SET_CONFIG item 16 (BOARD_PADETECT).
+*Advanced*:
 
-*FMOpl SID No.*: selector in the FM Opl block on the Sockets screen, enabled when FMOpl is on. The selected SID number (1 to 4) is sent with SET_CONFIG item 9 (BOARD_FMOPL) and must be a SID that has an address assigned. Selecting Unknown (0) while FMOpl is enabled clears the assignment.
+* *Preset auto detect*: silent auto detection while applying a socket preset (SET_CONFIG item 16, BOARD_PADETECT).
+* *USB RX ringbuffer*: buffers up to 8 incoming USB packets and prevents cracks on write-heavy tunes. Default on. Needs firmware newer than 0.8.1 and applies after saving and rebooting. Written as SET_CONFIG item 17. Stored in INI files as `rx_ring` in section `[Features]`.
+* *Mirrored*: socket 2 receives all writes of socket 1.
+* *Flipped*: socket 2 becomes socket 1 and vice versa. Firmware 0.7.0 or newer.
+* *Mixed (Quad only)*: SID addresses of both sockets are mixed. Firmware 0.7.0 or newer.
+
+*PCB v1.3+ options*:
+
+* *Stereo Mode*: sets the digital audio switch to stereo or mono.
+* *Lock Audio Switch*: prevents changes to that switch.
+
+*PCB v1.5+ options*:
+
+* *Socket Change Detection on boot*: checks for changed sockets at startup. Switching it off overrides any voltage setting.
+
+=== MIDI screen
+Settings of MIDI features stored on your board, in three tabs. They need a connected board and MIDI switched on in <<Features screen>>.
+
+==== STATE
+image:images/configtool/screen-midi-state.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-midi-state.png",width="600"] +
+
+Needs firmware 0.8.0 or newer. MIDI state (channels, patches, arpeggiator tables and CC map) lives in board RAM while it runs.
+
+* `LOAD STATE`: load the saved state from flash into RAM, unsaved changes are lost.
+* `SAVE STATE`: write the state from RAM to flash.
+* `RESET STATE`: set firmware defaults and erase its flash slots, after a confirmation. Cannot be undone.
+
+*C64 MIDI app*: choose Cynthcart or SID SYNTH, both running on the built-in C64 emulator of your board, then `START`, `STOP` or `RESTART` it. A changed choice applies on a following start or restart, `SAVE CFG` keeps it in flash. Needs firmware newer than 0.9.0 with emulator support.
+
+==== CC MAP
+image:images/configtool/screen-midi-ccmap.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-midi-ccmap.png",width="600"] +
+
+Decides which MIDI controller (CC) number drives which SID parameter. Needs firmware newer than 0.9.0. Select a MIDI port of your board and press `READ`; `REFRESH` searches for ports again. A port in use by another program shows as busy.
+
+* Ids 0 to 51 can be remapped: edit a number (0 to 116) and press `SET` on its row. An empty field unassigns that id. CC 117 to 119 are reserved, and one CC number cannot serve two ids. A note marks numbers with a standard MIDI meaning.
+* Ids 52 to 63 are fixed.
+* `RESET DEFAULTS` restores firmware defaults, `CLEAR ALL` unassigns every remappable id. Both ask for confirmation.
+* `SAVE PRESET` writes a map you have read to a JSON file. `LOAD PRESET` opens such a file, `APPLY PRESET` clears the board map and sets every id from it.
+
+All changes are RAM only: use `SAVE STATE` on the STATE tab to keep them.
+
+==== PATCHES
+image:images/configtool/screen-midi-patches.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-midi-patches.png",width="600"] +
+
+Reads, edits and writes SID patches (32 slots), FM OPL patches (32 slots) and arpeggiator tables (16 slots). Needs firmware newer than 0.9.0. Select a MIDI port, a kind and a slot.
+
+* `READ SLOT` reads one slot into the form, `READ ALL` reads every slot of one kind.
+* `WRITE SLOT (RAM)` checks the form, writes it and reads it back for verification.
+* `CAPTURE` stores the live sound of a MIDI channel (1 to 16) into a slot. Available for SID and FM OPL patches.
+* `SAVE FILE` and `LOAD FILE` store and open a single patch as JSON.
+* `EXPORT SYX` writes slots read earlier, plus the current form, to a SysEx file. `IMPORT SYX` opens such a file, nothing is sent until `WRITE IMPORTED`.
+
+Values can be entered as decimal, `$hex` or `0xhex`. Writes and captures go to board RAM only: use `SAVE STATE` to keep them.
+
+=== Network screen
+image:images/configtool/screen-network.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-network.png",width="600"] +
+
+Shown for a connected board with network support, firmware 0.8.0 or newer. These settings have their own flash area: `SAVE CFG`, `WRITE CFG` and INI files do not cover them. Press `READ` first.
+
+* *Status*: link, NSD session, signal strength (RSSI) and IP address.
+* *WiFi*: enable switch, SSID, PSK (WiFi password) and hostname. A stored PSK cannot be read back, leave its field empty to keep it. Switching WiFi off needs a reboot.
+* *NSD* (Network SID Device): lets players on your network send SID data to your board over WiFi. Enable switch, port and discovery, which announces your board on that network.
+* *Bluetooth*: NSD over Bluetooth. Switching it applies and saves at once.
+
+`APPLY` sends changed WiFi and NSD fields, saves and applies them, with a confirmation for WiFi changes. `FORGET` resets WiFi credentials, hostname and NSD settings to defaults, also after a confirmation. Which sections are shown depends on firmware support.
+
+=== Clone chip screens
+A navigation entry appears for each supported clone chip type present in a socket: FPGASID, ARMSID, ARM2SID, PDsid, SIDKick-pico (`SKPICO`), BackSID and SIDEmu. These screens need firmware with clone chip commands. `USBSID-Pico-clone-chips-manual` covers wiring and per chip behaviour.
+
+[WARNING]
+====
+These controls only talk to a clone chip in a socket, a real MOS 6581 or 8580 is never touched. Live settings revert at power-off, changing flash settings wears a chip. Never use these screens while a tune plays.
+====
+
+==== Common controls
+* *Select socket*: chooses a socket when both hold a chip of this type.
+* *SID type row*, per SID: shows the type known by your board, with a selector for type and variant. `APPLY` sets it on the chip, firmware verifies it by reading back and restores a previous type on a mismatch. A line below tells whether that chip keeps it.
+* `SYNC CHIPS TO BOARD`: pushes SID types of your board to the chip, after a confirmation. SIDKick-pico and SIDEmu write their current settings, including live changes, to their own flash. ARMSID, ARM2SID and FPGASID settings are never stored.
+* `REFRESH`: reads chip capabilities again.
+
+Chip settings load when a clone chip screen opens or another socket is selected, `READ` loads them again. Changed settings are marked with `*` until you press `APPLY LIVE`, `REVERT` drops them.
+
+==== FPGASID
+image:images/configtool/screen-fpgasid.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-fpgasid.png",width="600"] +
+image:images/configtool/screen-fpgasid-2.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-fpgasid-2.png",width="600"] +
+
+Live settings per SID: crunchy DAC, mixed waveforms, register delay, register readback, EXT IN source, digifix value (write only), 6581 filter bias, enabled voices, LED function and output mode. SID 2 settings need a recent enough FPGA revision. Filter mode, stereo mode, diagnostics (revisions, unique id, clock period, select pins) and both stored slots A and B are read only. Nothing is written to chip flash.
+
+==== ARMSID and ARM2SID
+image:images/configtool/screen-arm2sid.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-arm2sid.png",width="600"] +
+
+Filter settings: 6581 filter strength, 6581 lowest filter frequency, 8580 central filter frequency and 8580 lowest filter frequency. Fundamental mode and firmware version are read only. A stored value outside its range shows as an empty selector, choose a value to repair it. Changes go to chip RAM and are lost at power-off.
+
+ARM2SID has these settings per channel, and shows emulation mode, FM frequency reference, down-mix, pin connection and address map read only. A socket or SID without its own configuration access shows a message instead of controls.
+
+==== SIDKick-pico
+image:images/configtool/screen-skpico.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-skpico.png",width="600"] +
+
+Per SID digiboost and volume, plus panning, balance and digi detect. Types, clock speed and register read are read only. Ultimate64 firmware adds SFX/FM volume and SID 2 off or pseudo stereo, and offers no FMOpl type. Changes are live in chip RAM, `SYNC CHIPS TO BOARD` stores them in chip flash.
+
+==== SIDEmu
+image:images/configtool/screen-sidemu.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-sidemu.png",width="600"] +
+
+Switches for each oscillator, EXT IN, filter, LEDs and speech, plus pot X and pot Y smoothing. SID model and test and jumper values are read only. Changes are live in chip RAM, `SYNC CHIPS TO BOARD` stores them in chip flash.
+
+==== PDsid and BackSID
+image:images/configtool/screen-pdsid.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-pdsid.png",width="600"] +
+
+No settings besides SID type. PDsid shows SID type and firmware version. BackSID shows filter type, firmware version and hardware revision, and stores its type by itself.
 
 === SID tests screen
 image:images/configtool/screen-sidtests.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-sidtests.png",width="600"] +
 
+* `START AUTO DETECT`: full chip and SID type detection on both sockets, saved and applied without reboot.
+* `DETECT SIDS` and `DETECT CLONES`: run one detection on its own. Results are set in the configuration without being applied, and are printed on a UART debug port.
+* `TEST SID 1` to `TEST SID 4` and `TEST ALL`: audio tests of waveform and filter combinations. Tests can run for a long time, `STOP TESTS` interrupts them.
+
 === Debug screen
 image:images/configtool/screen-debug.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-debug.png",width="600"] +
 
-The `RESET SID REGISTERS` button resets all SID registers (same as `cfg_usbsid --reset-sid-registers`).
+* `RESET MCU`: reboots the board.
+* `BOOTLOADER`: restarts into bootloader mode for copying new firmware.
+* `RESET SIDS`, `RESET SID REGISTERS` (same as `cfg_usbsid --reset-sid-registers`), `RESTART BUS`, `RESTART CLK` and `SYNC PIOS`: low-level operations for troubleshooting.
+
 
 == Development
 More information about USBSID-Configtool is available on the https://github.com/LouDnl/USBSID-Configtool[github repo]

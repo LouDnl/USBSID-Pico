@@ -1,8 +1,9 @@
 === Software License ~ GNUv2
 All code written by me in this repository is licensed under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
 Any code in this repository that is not written by me automatically falls under the licensing conditions by the authors of said code as mentioned in the source code header.
-For for more information about this license please read the LICENSE document in the root of the USBSID-Pico repository.
+For more information about this license please read the LICENSE document in USBSID-Pico repository root.
 
-=== Configtool Software License ~ EPLv2
-This program and the accompanying materials are made available under the terms of the Eclipse Public License 2.0 which is available at http://eclipse.org. +
-SPDX-License-Identifier: EPL-2.0
+=== Configtool Software License ~ GPLv3
+USBSID-Configtool is distributed under the https://github.com/LouDnl/USBSID-Configtool/blob/master/LICENSE[GNU General Public License v3.0 or later], with an additional permission under GPLv3 section 7 for linking with Clojure and other Eclipse Public License libraries, see https://github.com/LouDnl/USBSID-Configtool/blob/master/LICENSE-EXCEPTION[LICENSE-EXCEPTION]. +
+Releases and tagged builds up to v0.4.7 and d20260923 were distributed under the Eclipse Public License 2.0. +
+SPDX-License-Identifier: GPL-3.0-or-later
