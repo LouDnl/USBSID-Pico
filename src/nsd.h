@@ -103,12 +103,19 @@ typedef enum {
 /* Backpressure thresholds, in PHI1 clock cycles of queued delay, applied to
  * the write ring in net_ring.c/.h. High/low form a hysteresis band: BUSY
  * doesn't chatter once the ring is near full. LOW is the least audio left
- * queued when BUSY clears: the WiFi stall it absorbs. HIGH plus one packet
- * caps the lead, about the 200 ms a software NSD server buffers, and bounds
- * the drain wait of commands that need an empty ring (TRY_READ, TRY_RESET).
- * FLUSH drops the queue at once and is not affected. */
+ * queued when BUSY clears: WiFi stall it absorbs. HIGH plus delay of
+ * one accepted packet caps the lead, and bounds drain wait of commands
+ * that need an empty ring (TRY_READ, TRY_RESET). FLUSH drops the queue at
+ * once and is not affected.
+ * RP2350: lead about 600 ms plus one packet, sized for WiFi stalls.
+ * RP2040: lead about 160 ms plus one packet, sized for its smaller ring. */
+#if defined(PICO_RP2350)
+#define NSD_CYCLES_HIGH  (63 * 312 * 30) /* ~590k cycles, ~600 ms PAL -> report BUSY */
+#define NSD_CYCLES_LOW   (63 * 312 * 25) /* ~491k cycles, ~500 ms PAL -> accept again */
+#else
 #define NSD_CYCLES_HIGH  (63 * 312 * 8)  /* ~157k cycles, ~160 ms PAL -> report BUSY */
 #define NSD_CYCLES_LOW   (63 * 312 * 6)  /* ~118k cycles, ~120 ms PAL -> accept again */
+#endif
 #define NSD_ENTRIES_MIN  256             /* free-entry floor -> report BUSY */
 
 /* Function prototypes */

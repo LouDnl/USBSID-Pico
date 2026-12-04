@@ -35,9 +35,16 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-/* Ring depth in entries, power of two, 16 KB RAM. Above NSD_ENTRIES_MIN
- * (nsd.h) it holds NSD_CYCLES_HIGH at up to ~480 writes per PAL frame */
+/* Ring depth in entries, power of two, 4 B each. Above NSD_ENTRIES_MIN
+ * (nsd.h) it holds NSD_CYCLES_HIGH at up to ~540 (RP2350) or ~480 (RP2040)
+ * writes per PAL frame.
+ * RP2350: 16384 entries, 64 KB RAM.
+ * RP2040: 4096 entries, 16 KB RAM. */
+#if defined(PICO_RP2350)
+#define NET_RING_ENTRIES 16384
+#else
 #define NET_RING_ENTRIES 4096
+#endif
 
 /* Each entry is the raw 4-byte NSD wire quad: {cyc_hi, cyc_lo, reg, data} */
 

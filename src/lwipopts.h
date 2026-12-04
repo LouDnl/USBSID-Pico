@@ -19,9 +19,15 @@
 #define MEM_ALIGNMENT               4
 
 /* Pool sizes: generous enough for one NSD TCP session plus the UDP
- * discovery responder, not sized for throughput. */
+ * discovery responder, not sized for throughput.
+ * PBUF_POOL_SIZE: RP2350 32, backs the 16-segment TCP_WND.
+ *                 RP2040 24, backs the 8-segment TCP_WND. */
 #define MEM_SIZE                    16000
+#if defined(PICO_RP2350)
+#define PBUF_POOL_SIZE              32
+#else
 #define PBUF_POOL_SIZE              24
+#endif
 #define MEMP_NUM_PBUF               24
 #define MEMP_NUM_TCP_SEG            32
 #define MEMP_NUM_ARP_QUEUE          10
@@ -38,7 +44,15 @@
 
 #define LWIP_TCP                    1
 #define TCP_MSS                     1460
+/* Receive window.
+ * RP2350: 16 segments keep a heavy write stream flowing at WiFi RTT spikes
+ *         and give a lost segment enough followers for fast retransmit.
+ * RP2040: 8 segments, sized for its smaller RAM. */
+#if defined(PICO_RP2350)
+#define TCP_WND                     (16 * TCP_MSS)
+#else
 #define TCP_WND                     (8 * TCP_MSS)
+#endif
 #define TCP_SND_BUF                 (8 * TCP_MSS)
 #define TCP_SND_QUEUELEN            ((4 * TCP_SND_BUF) / TCP_MSS)
 #define LWIP_TCP_KEEPALIVE          1

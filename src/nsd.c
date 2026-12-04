@@ -37,9 +37,21 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Largest single NSD packet this device accepts. The reference client caps
- * itself at 1020 B of payload. 1024 gives slack without a heap allocation. */
+/* Largest NSD packet payload this device accepts. The spec allows up to
+ * 65535 B, a larger declared length gets ERROR (nsd_feed()). Static
+ * reassembly buffer, no heap.
+ * RP2350: 16384 B.
+ * RP2040: 1024 B, above 1020 B the reference client sends at most. */
+#if defined(PICO_RP2350)
+#define NSD_MAX_PAYLOAD 16384
+#else
 #define NSD_MAX_PAYLOAD 1024
+#endif
+
+/* payload_len is 16 bit. A full TRY_WRITE takes one ring slot per quad plus
+ * one filler: it must fit an empty ring, or it gets BUSY forever. */
+static_assert(NSD_MAX_PAYLOAD <= 0xFFFF, "NSD_MAX_PAYLOAD exceeds the 16-bit payload length");
+static_assert(((NSD_MAX_PAYLOAD / 4) + 1) <= NET_RING_ENTRIES, "NSD_MAX_PAYLOAD: TRY_WRITE needs more slots than NET_RING_ENTRIES");
 
 /* TRY_SET_SID_COUNT maximum: TRY_WRITE_EX/TRY_READ_EX address 16 SIDs */
 #define NSD_SID_MAX     16
