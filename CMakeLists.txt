@@ -880,17 +880,18 @@ foreach(FILENAME LEDTYPE PCBVERSION IN ZIP_LISTS FILENAMES LEDTYPES PCBVERSIONS)
     )
   endif()
 
-  # pio headers to compile
-  pico_generate_pio_header(${BUILD} ${PIO_BUS})
-  pico_generate_pio_header(${BUILD} ${PIO_CLOCK})
-  pico_generate_pio_header(${BUILD} ${PIO_CLOCK_LINK})
-  pico_generate_pio_header(${BUILD} ${PIO_VU})
+  # pio headers to compile, one output dir per target
+  set(PIO_HEADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/pio/${BUILD})
+  pico_generate_pio_header(${BUILD} ${PIO_BUS} OUTPUT_DIR ${PIO_HEADER_DIR})
+  pico_generate_pio_header(${BUILD} ${PIO_CLOCK} OUTPUT_DIR ${PIO_HEADER_DIR})
+  pico_generate_pio_header(${BUILD} ${PIO_CLOCK_LINK} OUTPUT_DIR ${PIO_HEADER_DIR})
+  pico_generate_pio_header(${BUILD} ${PIO_VU} OUTPUT_DIR ${PIO_HEADER_DIR})
   if(USE_PIO_UART EQUAL 1)
-  pico_generate_pio_header(${BUILD} ${PIO_UART})
+  pico_generate_pio_header(${BUILD} ${PIO_UART} OUTPUT_DIR ${PIO_HEADER_DIR})
   endif()
-  pico_generate_pio_header(${BUILD} ${PIO_COUNTER})
+  pico_generate_pio_header(${BUILD} ${PIO_COUNTER} OUTPUT_DIR ${PIO_HEADER_DIR})
   if(LEDTYPE STREQUAL "RGB")
-    pico_generate_pio_header(${BUILD} ${PIO_RGB})
+    pico_generate_pio_header(${BUILD} ${PIO_RGB} OUTPUT_DIR ${PIO_HEADER_DIR})
   endif()
 
   # rsiddrv dependency for sidplayer
