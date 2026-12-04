@@ -80,6 +80,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/../usbsid-driver.cmake)
 ### Source is horse ofcourse ofcourse
 set(SOURCEFILES
   cfg_usbsid.c
+  cfg_clone.c
+  cfg_clone_bus.c
+  cfg_clone_bus_usb.c
+  cfg_clone_chips.c
   inih/ini.c
   ${US_DRIVER_SOURCES}
 )

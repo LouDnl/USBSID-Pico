@@ -282,7 +282,7 @@ static bool us_features_read = false;
 
 /* Help menu declarations */
 const char * help_args[] = {
-  "options", "sidchips", "config",
+  "all", "help", "options", "sidchips", "clone", "chip", "config",
   "features", "network", "presets",
   "ini", "manual", "midi", "other"
 };
@@ -290,8 +290,10 @@ const int menu_count = count_of(help_args);
 
 void print_help_separator(void);
 void print_help_extended(void);
+void print_help_help(void);
 void print_help_options(void);
 void print_help_sidchips(void);
+void print_help_clone(void);
 void print_help_config(void);
 void print_help_features(void);
 void print_help_network(void);
@@ -300,11 +302,12 @@ void print_help_ini(void);
 void print_help_manual(void);
 void print_help_midi(void);
 void print_help_other(void);
+void print_help_all(void);
 
 typedef void (*f_help_menu)(void);
 f_help_menu help_menus[] = {
-  print_help_options, print_help_sidchips, print_help_config,
-  print_help_features, print_help_network, print_help_presets,
+  print_help_all, print_help_help, print_help_options, print_help_sidchips, print_help_clone, print_help_clone,
+  print_help_config, print_help_features, print_help_network, print_help_presets,
   print_help_ini, print_help_manual, print_help_midi, print_help_other
 };
 

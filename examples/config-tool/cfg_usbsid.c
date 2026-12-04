@@ -33,6 +33,7 @@
 #include <stdio.h>  // `printf()`
 #include <string.h> // `strerror(errno)`
 #include <ctype.h>
+#include <limits.h> // `INT_MAX`
 #include <stdbool.h>
 #include <time.h>
 #include "USBSIDInterface.h"
@@ -41,6 +42,8 @@
 #include "inih/ini.h"
 #include "cfg_usbsid.h"
 #include "cfg_skpico.h"
+#include "cfg_clone.h"
+#include "cfg_clone_fmopl.h"
 #include "macros.h"
 
 /**
@@ -70,155 +73,246 @@ bool startsWith(const char *str, const char *prefix)
 
 /* -----USBSID-Pico------ */
 
+/* Return the clockrates[] index of a rate in Hz, else 666 */
 int clockspeed_n(int value)
 {
-  switch (value) {
-    case DEFAULT:
-      return 0;
-    case PAL:
-      return 1;
-    case NTSC:
-      return 2;
-    case DREAN:
-      return 3;
-    default:
-      return 666;
-  }
-}
-
-int value_position(const char * value, const char ** array)
-{
-  #define END_OF_ARRAY -1
-  int p = 0;
-  while (*array[p] != END_OF_ARRAY) {
-    if (strcmp(value, array[p]) == 0) {
-      return p;
+  for (size_t i = 0; i < count_of(clockrates); i++) {
+    if (value == (int)clockrates[i]) {
+      return (int)i;
     }
-    p++;
-  };
+  }
   return 666;
 }
 
-static int cfg_exit_code = 0;  /* nonzero when an option failed */
+/* Return the index of value in first count names, else 666 */
+int value_position(const char * value, const char ** array, size_t count)
+{
+  for (size_t p = 0; p < count; p++) {
+    if (strcmp(value, array[p]) == 0) {
+      return (int)p;
+    }
+  }
+  return 666;
+}
+
+/* Exit codes, same values as CFG_CLONE_EXIT_* */
+enum {
+  CFG_EXIT_FAIL  = 1,  /* Board or transport failure */
+  CFG_EXIT_USAGE = 2,  /* Usage error or refused */
+};
+
+static int cfg_exit_code = 0;  /* 0 done or help, else a CFG_EXIT_* code */
+
+/* Record a failure, first one sets the exit code */
+static void cfg_fail(int code)
+{
+  if (cfg_exit_code == 0) cfg_exit_code = code;
+}
+
+/* True when the option at argv[idx - 1] has no value, reports a usage error */
+static bool value_missing(char **argv, int idx)
+{
+  if (argv[idx] != NULL) return false;
+  printf("%s requires a value\n", argv[idx - 1]);
+  cfg_fail(CFG_EXIT_USAGE);
+  return true;
+}
+
+/* True when arg is one of the names in a NULL terminated list */
+static bool arg_in(const char *arg, const char * const *list)
+{
+  for (; *list != NULL; list++) {
+    if (!strcmp(arg, *list)) return true;
+  }
+  return false;
+}
+
+/* Socket number of a '-sock' value, 0 for anything but "1" or "2" */
+static int socket_number(const char *arg)
+{
+  if (!strcmp(arg, "1")) return 1;
+  if (!strcmp(arg, "2")) return 2;
+  return 0;
+}
+
+/**
+ * @brief: Values a '-command' frame needs, the command byte included. Matches
+ *   the bytes firmware reads for such a frame.
+ *
+ */
+static int command_min_args(uint8_t cmd)
+{
+  if (cmd == 0xFF) return 6;               /* 0xFF and the 5 byte frame */
+  if (cmd == 0xFE) return 4;               /* 0xFE, register, two values */
+  if (cmd == 0xC4) return 4;               /* Register, cycles */
+  if (cmd == 0xC5) return 3;               /* Cycles */
+  if (cmd >= 0xC0) return 1;               /* Other commands */
+  if ((cmd & 0xC0) == 0x40) return 2;      /* Read, at least one register */
+  if (cmd == 0x80) return 5;               /* Register, value, cycles */
+  if ((cmd & 0x3F) == 0) return 3;         /* Register, value */
+  return 1 + (cmd & 0x3F);                 /* Batch write payload */
+}
+
+static bool ini_refused = false;  /* The ini file holds a refused value */
+
+/* Warn about an ini value and refuse the import */
+static void ini_refuse(const char * section, const char * name, const char * value)
+{
+  printf("Warning: [%s] %s: unknown value '%s'\n", section, name, value);
+  ini_refused = true;
+}
+
+/* Look up an ini value, refuse the import when unknown */
+static int ini_position(const char * section, const char * name, const char * value,
+                        const char ** array, size_t count)
+{
+  const int p = value_position(value, array, count);
+  if (p == 666) ini_refuse(section, name, value);
+  return p;
+}
+
+/* Parse a whole decimal ini value, false for anything else */
+static bool ini_number(const char * value, long * number)
+{
+  char * end;
+  *number = strtol(value, &end, 10);
+  return (end != value && *end == '\0');
+}
 
 static int import_ini(void* user, const char* section, const char* name, const char* value)
 {
   int p = 0;
   Config* ini_config = (Config*)user;
   #define MATCH(s, n) strcmp(section, s) == 0 && strcmp(name, n) == 0
+  #define POSITION(a) ini_position(section, name, value, a, count_of(a))
   /* Clockrate */
   if (MATCH("General", "clock_rate")) {
-    ini_config->clock_rate = atoi(value);
+    long rate;
+    if (ini_number(value, &rate) && rate >= 0 && rate <= INT_MAX && clockspeed_n((int)rate) != 666) {
+      ini_config->clock_rate = (int)rate;
+    } else {
+      ini_refuse(section, name, value);
+    }
   }
   if (MATCH("General", "lock_clockrate")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->lock_clockrate = p;
   }
 
   /* SocketOne */
   if (MATCH("socketOne", "chiptype")) {
-    p = value_position(value, chiptypes);
+    p = POSITION(chiptypes);
     if (p != 666) ini_config->socketOne.chiptype = p;
   }
   if (MATCH("socketOne", "sid1type")) {
-    p = value_position(value, sidtypes);
+    p = POSITION(sidtypes);
     if (p != 666) ini_config->socketOne.sid1.type = p;
   }
   if (MATCH("socketOne", "sid2type")) {
-    p = value_position(value, sidtypes);
+    p = POSITION(sidtypes);
     if (p != 666) ini_config->socketOne.sid2.type = p;
   }
   if (MATCH("socketOne", "enabled")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->socketOne.enabled = p;
   }
   if (MATCH("socketOne", "dualsid")) {
-    p = value_position(value, enabled);
+    p = POSITION(enabled);
     if (p != 666) ini_config->socketOne.dualsid = p;
   }
 
   /* SocketTwo */
   if (MATCH("socketTwo", "chiptype")) {
-    p = value_position(value, chiptypes);
+    p = POSITION(chiptypes);
     if (p != 666) ini_config->socketTwo.chiptype = p;
   }
   if (MATCH("socketTwo", "sid1type")) {
-    p = value_position(value, sidtypes);
+    p = POSITION(sidtypes);
     if (p != 666) ini_config->socketTwo.sid1.type = p;
   }
   if (MATCH("socketTwo", "sid2type")) {
-    p = value_position(value, sidtypes);
+    p = POSITION(sidtypes);
     if (p != 666) ini_config->socketTwo.sid2.type = p;
   }
   if (MATCH("socketTwo", "enabled")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->socketTwo.enabled = p;
   }
   if (MATCH("socketTwo", "dualsid")) {
-    p = value_position(value, enabled);
+    p = POSITION(enabled);
     if (p != 666) ini_config->socketTwo.dualsid = p;
   }
 
   /* Mirroring, flipping and mixing ;) */
   if (MATCH("Features", "mirrored")
      || MATCH("socketTwo", "act_as_one")) { /* Backwards compatibility */
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->mirrored = p;
   }
   if (MATCH("Features", "flipped")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->flipped = p;
   }
   if (MATCH("Features", "mixed")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->mixed = p;
   }
   if (MATCH("Features", "rx_ring")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->rx_ring = p;
   }
 
   /* LED */
   if (MATCH("LED", "enabled")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->LED.enabled = p;
   }
   if (MATCH("LED", "idle_breathe")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->LED.idle_breathe = p;
   }
 
   /* RGBLED */
   if (MATCH("RGBLED", "enabled")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->RGBLED.enabled = p;
   }
   if (MATCH("RGBLED", "idle_breathe")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->RGBLED.idle_breathe = p;
   }
   if (MATCH("RGBLED", "brightness")) {
-    p = atoi(value);
-    if (p >= 0 && p <= 255) ini_config->RGBLED.brightness = p;
+    long number;
+    if (ini_number(value, &number) && number >= 0 && number <= 255) {
+      ini_config->RGBLED.brightness = (int)number;
+    } else {
+      ini_refuse(section, name, value);
+    }
   }
   if (MATCH("RGBLED", "sid_to_use")) {
-    p = atoi(value);
-    if (p >= 1 && p <= 4) ini_config->RGBLED.sid_to_use = p;
+    long number;
+    const bool valid = ini_number(value, &number);
+    if (valid && number >= 1 && number <= 4) {
+      ini_config->RGBLED.sid_to_use = (int)number;
+    } else if (!valid || (number != 0 && number != -1 && number != 255)) {
+      /* 0, -1 and 255 mean off, exported by boards without RGB LED */
+      ini_refuse(section, name, value);
+    }
   }
 
   /* FMOpl */
   if (MATCH("FMOPL", "enabled")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->FMOpl.enabled = p;
   }
 
   /* Audio switch (v1.3+) */
   if (MATCH("Audioswitch", "set_to")) {
-    p = value_position(value, mono_stereo);
+    p = POSITION(mono_stereo);
     if (p != 666) ini_config->stereo_en = p;
   }
   if (MATCH("Audioswitch", "lock_audio_switch")) {
-    p = value_position(value, truefalse);
+    p = POSITION(truefalse);
     if (p != 666) ini_config->lock_audio_sw = p;
   }
 
@@ -226,6 +320,16 @@ static int import_ini(void* user, const char* section, const char* name, const c
     printf("SECTION: %s NAME: %s VALUE: %s\n", section, name, value);
   }
   return 1;
+}
+
+/* Write the comment listing every chip type */
+static void write_ini_chiptypes(FILE * f)
+{
+  fprintf(f, "; Possible chiptypes: %s", chiptypes[0]);
+  for (size_t i = 1; i < count_of(chiptypes); i++) {
+    fprintf(f, ", %s", chiptypes[i]);
+  }
+  fprintf(f, "\n");
 }
 
 void write_config_ini(Config * config, char * filename)
@@ -246,10 +350,7 @@ void write_config_ini(Config * config, char * filename)
     fprintf(f, "enabled = %s\n", truefalse[config->socketOne.enabled]);
     fprintf(f, "; Possible options: %s, %s\n", enabled[0], enabled[1]);
     fprintf(f, "dualsid = %s\n", enabled[config->socketOne.dualsid]);
-    fprintf(f, "; Possible chiptypes: %s, %s, %s, %s, %s, %s, %s, %s, %s\n",
-            chiptypes[0], chiptypes[1], chiptypes[2],
-            chiptypes[3], chiptypes[4], chiptypes[5],
-            chiptypes[6], chiptypes[7], chiptypes[8]);
+    write_ini_chiptypes(f);
     fprintf(f, "chiptype = %s\n", chiptypes[config->socketOne.chiptype]);
     fprintf(f, "; Possible sidtypes: %s, %s, %s, %s, %s\n",
             sidtypes[0], sidtypes[1], sidtypes[2],
@@ -263,10 +364,7 @@ void write_config_ini(Config * config, char * filename)
     fprintf(f, "enabled = %s\n", truefalse[config->socketTwo.enabled]);
     fprintf(f, "; Possible options: %s, %s\n", enabled[0], enabled[1]);
     fprintf(f, "dualsid = %s\n", enabled[config->socketTwo.dualsid]);
-    fprintf(f, "; Possible chiptypes: %s, %s, %s, %s, %s, %s, %s, %s, %s\n",
-            chiptypes[0], chiptypes[1], chiptypes[2],
-            chiptypes[3], chiptypes[4], chiptypes[5],
-            chiptypes[6], chiptypes[7], chiptypes[8]);
+    write_ini_chiptypes(f);
     fprintf(f, "chiptype = %s\n", chiptypes[config->socketTwo.chiptype]);
     fprintf(f, "; Possible sidtypes: %s, %s, %s, %s, %s\n",
             sidtypes[0], sidtypes[1], sidtypes[2],
@@ -314,6 +412,9 @@ void write_config_ini(Config * config, char * filename)
     fprintf(f, "lock_audio_switch = %s\n", truefalse[config->lock_audio_sw]);
     fprintf(f, "\n");
     fclose(f);
+  } else {
+    fprintf(stderr, "Error writing config file: %s\n", filename);
+    cfg_fail(CFG_EXIT_USAGE);
   };
 }
 
@@ -490,6 +591,7 @@ void write_chars(unsigned char * data, int size)
 {
   if (sendcommand_USBSID(us, data, (size_t)size) < 0) {
     fprintf(stderr, "Error while sending char\n");
+    cfg_fail(CFG_EXIT_FAIL);
   }
 }
 
@@ -498,8 +600,10 @@ int read_chars(unsigned char * data, int size)
   int got = readresponse_USBSID(us, data, (size_t)size);
   if (got < 0) {
     fprintf(stderr, "Error while waiting for char\n");
+    cfg_fail(CFG_EXIT_FAIL);
     return -1;
   }
+  if (got == 0) cfg_fail(CFG_EXIT_FAIL);
   return got;
 }
 
@@ -551,12 +655,111 @@ bool fw_has_rxring(void)
   return pa > 1;
 }
 
+void read_config(void);
+
+/* SID types, chip types and reported ids of a config, in firmware slot order */
+static CfgFmoplSlots fmopl_slots(const Config * config)
+{
+  const Socket * s1 = &config->socketOne;
+  const Socket * s2 = &config->socketTwo;
+  const CfgFmoplSlots slots = {
+    .id       = { s1->sid1.id, s1->sid2.id, s2->sid1.id, s2->sid2.id },
+    .type     = { s1->sid1.type, s1->sid2.type, s2->sid1.type, s2->sid2.type },
+    .chiptype = { s1->chiptype, s2->chiptype },
+  };
+  return slots;
+}
+
+/* Print why a slot typed FMOpl cannot hold it or loses it */
+static void fmopl_report(const CfgFmoplPick * pick)
+{
+  for (int i = 0; i < CFG_FMOPL_SLOTS; i++) {
+    const int socket = (i / 2) + 1, sid = (i % 2) + 1;
+    if (pick->refused & (1 << i))
+      printf("Socket %d SID %d: SIDKick-pico runs FMOpl on SID 2 only\n", socket, sid);
+    if (pick->unaddressed & (1 << i))
+      printf("Socket %d SID %d: typed FMOpl but has no address\n", socket, sid);
+    if (pick->cleared & (1 << i))
+      printf("Socket %d SID %d: FMOpl gets cleared\n", socket, sid);
+  }
+}
+
+/* FMOpl pick of a config with SID ids that the firmware assigns to its sockets */
+static CfgFmoplPick fmopl_config_pick(const Config * config)
+{
+  CfgFmoplSlots slots = fmopl_slots(config);
+  cfg_fmopl_ids(config->socketOne.enabled, config->socketOne.dualsid,
+    config->socketTwo.enabled, config->socketTwo.dualsid,
+    config->flipped, config->mixed, slots.id);
+  return cfg_fmopl_pick(&slots);
+}
+
+/* False when FMOpl is enabled and no SID can hold it, prints why */
+static bool fmopl_config_valid(const Config * config)
+{
+  if (!config->FMOpl.enabled) return true;
+  const CfgFmoplPick pick = fmopl_config_pick(config);
+  if (pick.sidno != 0) return true;
+  fmopl_report(&pick);
+  printf("Warning: FMOpl is enabled but no SID can hold it\n");
+  return false;
+}
+
+/* Send the FMOpl setting that matches a socket config sent by write_config() */
+static void write_fmopl_config(const Config * config)
+{
+  const CfgFmoplPick pick = fmopl_config_pick(config);
+  const bool enable = config->FMOpl.enabled;
+  uint8_t en = 0, sidno = 0;
+
+  if (!enable) {
+    if (pick.sidno != 0 || pick.refused != 0 || pick.unaddressed != 0)
+      printf("Warning: FMOpl is not enabled, clearing the SID typed FMOpl\n");
+  } else {
+    fmopl_report(&pick);
+  }
+  /* fmopl_config_valid() refuses a config without a command before any send */
+  if (cfg_fmopl_command(enable, &pick, &en, &sidno)) {
+    write_config_command(SET_CONFIG,BOARD_FMOPL,en,sidno,0);
+  }
+}
+
+/* Enable FMOpl on the SID typed FMOpl in board config */
+static void enable_board_fmopl(void)
+{
+  memset(read_data_uber, 0, count_of(read_data_uber));
+  read_config();
+  if (config[0] != READ_CONFIG || config[1] != 0x7F) {
+    printf("Board config not read, FMOpl not set\n");
+    cfg_fail(CFG_EXIT_FAIL);
+    return;
+  }
+  const CfgFmoplSlots slots = fmopl_slots(&usbsid_config);
+  const CfgFmoplPick pick = cfg_fmopl_pick(&slots);
+  uint8_t en = 0, sidno = 0;
+
+  fmopl_report(&pick);
+  if (!cfg_fmopl_command(true, &pick, &en, &sidno)) {
+    printf("Warning: no SID can hold FMOpl, nothing sent. Set a SID type to FMOpl: '-sock N -sid2 4'\n");
+    cfg_fail(CFG_EXIT_USAGE);
+    return;
+  }
+  printf("Assigning FMOpl to SID %u\n", sidno);
+  write_config_command(SET_CONFIG,BOARD_FMOPL,en,sidno,0);
+}
+
 void write_config(Config * config)
 {
   /* General */
   write_config_command(SET_CONFIG,0x0,
     clockspeed_n(config->clock_rate),
-    (int)usbsid_config.lock_clockrate,0);
+    (int)config->lock_clockrate,0);
+
+  /* Features, send before sockets: socket enable and dual SID writes
+     number SIDs from them */
+  write_config_command(SET_CONFIG,0xC,(int)config->mirrored,0,0);
+  write_config_command(SET_CONFIG,0xD,(int)config->flipped,0,0);
+  write_config_command(SET_CONFIG,0xE,(int)config->mixed,0,0);
 
   /* socketOne */
   write_config_command(SET_CONFIG,0x1,0x0,config->socketOne.enabled,0);
@@ -585,16 +788,12 @@ void write_config(Config * config)
   write_config_command(SET_CONFIG,0x4,0x3,config->RGBLED.sid_to_use,0);
 
   /* FMOpl */
-  write_config_command(SET_CONFIG,0x9,config->FMOpl.enabled,0,0);
+  write_fmopl_config(config);
 
   /* Audio switch (works on PCB v1.3+ only) */
   write_config_command(SET_CONFIG,0xA,config->stereo_en,0,0);
   write_config_command(SET_CONFIG,0xB,config->lock_audio_sw,0,0);
 
-  /* Features */
-  write_config_command(SET_CONFIG,0xC,(int)config->mirrored,0,0);
-  write_config_command(SET_CONFIG,0xD,(int)config->flipped,0,0);
-  write_config_command(SET_CONFIG,0xE,(int)config->mixed,0,0);
   if (fw_has_rxring()) write_config_command(SET_CONFIG,BOARD_RXRING,(int)config->rx_ring,0,0);  /* USB RX ringbuffer, applies after save and reboot */
 
   printf("Sending save config command\n");
@@ -655,7 +854,11 @@ void read_version(uint8_t cmd, int print_version)
   for (int i = 0; i < count_of(version) ; i++) {
     version[i] = read_data_uber[i];
   }
-  if (len == (MAX_BUFFER_SIZE * 2) && read_data_uber[0] == cmd) len = read_chars(read_data_uber, count_of(read_data_uber));
+  if (len == (MAX_BUFFER_SIZE * 2) && read_data_uber[0] == cmd) {
+    const int code = cfg_exit_code;  /* Trailing packet read may get nothing */
+    len = read_chars(read_data_uber, count_of(read_data_uber));
+    cfg_exit_code = code;
+  }
   if (cmd == USBSID_VERSION) {
     memcpy(&project_version[0], &version[1], count_of(project_version) - 1);
     if (print_version == 1 || debug == 1) printf("v%s\n", project_version);
@@ -830,6 +1033,7 @@ void set_socketcfg_from_buffer(const uint8_t * buff, size_t len)
     || len != SOCKET_BUFFER_SIZE) {
     printf("Socket config buffer with length %ld verification failed %02X %02X %02X,\ndisplayed information can be incorrect!\n",
       len, buff[0], buff[1], buff[len - 1]);
+    cfg_fail(CFG_EXIT_FAIL);
     return;
   }
 
@@ -884,6 +1088,7 @@ void set_netcfg_from_buffer(const uint8_t * buff, size_t len)
     || buff[MAX_BUFFER_SIZE - 1] != 0xFF) {
     printf("Net config buffer with length %ld verification failed %02X %02X %02X,\ndisplayed information can be incorrect!\n",
       len, buff[0], buff[1], buff[MAX_BUFFER_SIZE - 1]);
+    cfg_fail(CFG_EXIT_FAIL);
     return;
   }
 
@@ -929,6 +1134,7 @@ static bool read_wifi_ip(uint8_t * out)
   memset(out, 0, 5);
   len = read_chars(out, 5);
   if (debug == 1) printf("Read %d bytes of data, byte 0 = %02X\n", len, out[0]);
+  if (len != 5) cfg_fail(CFG_EXIT_FAIL);
   return (len == 5);
 }
 
@@ -944,6 +1150,7 @@ static bool require_usbnet_support(const char * opt)
   if (!require_net_support()) return false;
   if (!board_has_nsd() || board_has_net()) {
     printf("This USBSID-Pico was not built with USB network (NCM) support, %s unavailable!\n", opt);
+    cfg_fail(CFG_EXIT_USAGE);
     return false;
   }
   return true;
@@ -957,6 +1164,7 @@ static bool read_usbnet_ipcfg(uint8_t * out)
   memset(out, 0, 13);
   len = read_chars(out, 13);
   if (debug == 1) printf("Read %d bytes of data, byte 0 = %02X\n", len, out[0]);
+  if (len != 13) cfg_fail(CFG_EXIT_FAIL);
   return (len == 13);
 }
 
@@ -1009,6 +1217,7 @@ void print_wifi_status(void)
 
   if (len != 2) {
     printf("Could not read WiFi status, got %d bytes instead of 2\n", len);
+    cfg_fail(CFG_EXIT_FAIL);
     return;
   }
 
@@ -1065,6 +1274,7 @@ bool read_us_features(void)
   if (debug == 1) printf("Read %d byte of data, byte 0 = %02X\n", len, buf[0]);
   if (len != 1) {
     printf("Could not read feature byte, got %d bytes instead of 1\n", len);
+    cfg_fail(CFG_EXIT_FAIL);
     return false;
   }
   us_features = buf[0];
@@ -1120,6 +1330,7 @@ bool require_net_support(void)
   }
   if (!board_has_net() && !board_has_nsd()) {
     printf("This USBSID-Pico was not built with network support, network command unavailable!\n");
+    cfg_fail(CFG_EXIT_USAGE);
     return false;
   }
   return true;
@@ -1133,6 +1344,7 @@ bool require_wifi_support(void)
   }
   if (!board_has_net()) {
     printf("This USBSID-Pico was not built with WiFi/Bluetooth support, network command unavailable!\n");
+    cfg_fail(CFG_EXIT_USAGE);
     return false;
   }
   return true;
@@ -1146,6 +1358,7 @@ bool require_emulator_support(void)
   }
   if (!board_has_emulator()) {
     printf("This USBSID-Pico was not built with the embedded emulator, C64 MIDI app command unavailable!\n");
+    cfg_fail(CFG_EXIT_USAGE);
     return false;
   }
   return true;
@@ -1156,6 +1369,7 @@ bool require_nsd_support(void)
   if (!require_net_support()) return false;
   if (!board_has_nsd()) {
     printf("This USBSID-Pico was not built with Network SID Device support, NSD command unavailable!\n");
+    cfg_fail(CFG_EXIT_USAGE);
     return false;
   }
   return true;
@@ -1166,7 +1380,10 @@ void print_config(void)
   printf("Config Overview:\n");
   if (pcb_version[0] != 0) printf("  PCB version = v%s\n", pcb_version);
   if (project_version[0] != 0) printf("  Firmware version = v%s\n", project_version);
-  if (!read_us_features()) {
+  const int code = cfg_exit_code;
+  const bool have_features = read_us_features();
+  cfg_exit_code = code;  /* Optional query, older firmware has none */
+  if (!have_features) {
     printf("  Firmware features: unknown (could not read feature byte)\n");
   } else {
     printf("  Firmware for %s compiled with:\n",
@@ -1360,7 +1577,11 @@ void read_config(void)
   len = read_chars(read_data_uber, count_of(read_data_uber));
   if (debug == 1) printf("Read %d bytes of data, byte 0 = %02X\n", len, read_data_uber[0]);
   memcpy(&config, &read_data_uber, count_of(read_data_uber));
-  if (len == (MAX_BUFFER_SIZE * 2)) len = read_chars(read_data_uber, count_of(read_data_uber));
+  if (len == (MAX_BUFFER_SIZE * 2)) {
+    const int code = cfg_exit_code;  /* Trailing packet read may get nothing */
+    len = read_chars(read_data_uber, count_of(read_data_uber));
+    cfg_exit_code = code;
+  }
 
   if (debug == 1) print_cfg_buffer(config, count_of(config));
   set_cfg_from_buffer(config, count_of(config));
@@ -1391,6 +1612,7 @@ void read_socket_config(void)
     printf("Successfully read socket config\n");
   } else {
     printf("Error reading socket config!\n");
+    cfg_fail(CFG_EXIT_FAIL);
     return;
   }
 
@@ -1651,8 +1873,9 @@ void skpico_read_version(int debug, bool init)
   if (debug) print_cfg_buffer(skpico_version_result, count_of(skpico_version_result));
   memcpy(&skpico_version[0], &skpico_version_result, count_of(skpico_version_result) - 32);
   printf("SIDKICK-pico\n"
-    "  FW version: %.36s\n"
-    "  (skpico_v: %d is_u64fw: %s)\n", skpico_version, skpico_v, (is_u64fw ? "true" : "false"));
+    "  FW version: %.*s\n"
+    "  (skpico_v: %d is_u64fw: %s)\n", (int)sizeof(skpico_version), skpico_version,
+    skpico_v, (is_u64fw ? "true" : "false"));
   printf("\n");
 }
 
@@ -1721,9 +1944,31 @@ void print_help_skpico(void)
          clock_speed[0], clock_speed[1], clock_speed[2]);
   printf("  -dd       --digidetect        : Change digidetect to on or off\n");
   printf("--[NOT CONFIGURABLE]------------------------------------------------------------------------------------------------\n");
-  printf("  SID panning ~ defaults to 7, approx the middle\n");
-  printf("  SID balance ~ defaults to 7, approx the middle\n");
+  printf("  SID panning ~ keeps the value stored on the chip\n");
+  printf("  SID balance ~ keeps the value stored on the chip\n");
+  printf("--[EXIT CODES]------------------------------------------------------------------------------------------------------\n");
+  printf("  0 done or help, 1 board or transport failure, 2 usage error or refused\n");
   printf("--------------------------------------------------------------------------------------------------------------------\n");
+}
+
+/* Options of -skpico that work alone */
+static const char * const skpico_opts[] = {
+  "-sock", "--socket", "-addr", "--base-address", "-d", "-debug", "--debug", "-h", "--help",
+  "--default-config", "-r", "--read", "-rv", "--read-version", "-w", "--write",
+  "-dac", "--dacmode", NULL
+};
+/* Options of -skpico that need '-w' and a value */
+static const char * const skpico_write_opts[] = {
+  "-s1", "--sidone", "-s1vol", "--sidone-volume", "-s1db", "--sidone-digiboost",
+  "-s2", "--sidtwo", "-s2vol", "--sidtwo-volume", "-s2db", "--sidtwo-digiboost",
+  "-io", "--iopina5a8", "-clock", "--clockspeed", "-dd", "--digidetect", NULL
+};
+
+/* Report a -w value outside its range, the setting stays as read */
+static void skpico_bad_value(const char *opt, int value)
+{
+  printf("%d is not a correct value for %s, setting unchanged\n", value, opt);
+  cfg_fail(CFG_EXIT_USAGE);
 }
 
 void config_skpico(int argc, char **argv)
@@ -1731,6 +1976,7 @@ void config_skpico(int argc, char **argv)
   if (argc <= 2) {
     printf("Please supply atleast 1 option\n");
     print_help_skpico();
+    cfg_fail(CFG_EXIT_USAGE);
     goto exit;
   }
   if (!strcmp(argv[2], "-h") || !strcmp(argv[2], "--help") || !strcmp(argv[2], "-")) {
@@ -1738,22 +1984,52 @@ void config_skpico(int argc, char **argv)
     goto exit;
   }
   int debug = 0;
+  bool has_write = false;
+  for (int i = 2; i < argc; i++) {
+    if (!strcmp(argv[i], "-w") || !strcmp(argv[i], "--write")) has_write = true;
+  }
+  /* Missing '-w' values are refused before the config mode writes start */
+  for (int i = 2; has_write && i < argc; i++) {
+    if (arg_in(argv[i], skpico_write_opts) && value_missing(argv, i + 1)) goto exit;
+  }
+  /* A bad socket number is refused before any write starts */
+  for (int i = 2; i < argc; i++) {
+    if (!strcmp(argv[i], "-sock") || !strcmp(argv[i], "--socket")) {
+      if (value_missing(argv, ++i)) goto exit;
+      if (socket_number(argv[i]) == 0) {
+        printf("Incorrect socket number: %s\n", argv[i]);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
+    }
+  }
   for (int param_count = 2; param_count < argc; param_count++) {
+    if (argv[param_count][0] == '-' && !arg_in(argv[param_count], skpico_opts)) {
+      if (!arg_in(argv[param_count], skpico_write_opts)) {
+        printf("Unknown option '%s'\n", argv[param_count]);
+        cfg_fail(CFG_EXIT_USAGE);
+      } else if (!has_write) {
+        printf("Option '%s' requires -w\n", argv[param_count]);
+        cfg_fail(CFG_EXIT_USAGE);
+      }
+    }
     /* -sock and -addr are mutually exclusive! */
     if (!strcmp(argv[param_count], "-sock") || !strcmp(argv[param_count], "--socket")) {
       param_count++;
-      sid_socket = atoi(argv[param_count]);
-      int socket_base = (sid_socket == 1) ? 0 : (sid_socket == 2) ? 1 : 0;
-      base_address = (socket_base * 0x40);
+      if (value_missing(argv, param_count)) goto exit;
+      sid_socket = socket_number(argv[param_count]);  /* Checked above */
+      base_address = ((sid_socket - 1) * 0x40);
     }
     if (!strcmp(argv[param_count], "-addr") || !strcmp(argv[param_count], "--base-address")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       uint8_t addr = strtol(argv[param_count], NULL, 16);
       if (addr == 0x0 || addr == 0x20 || addr == 0x40 || addr == 0x60) {
         base_address = addr;
         printf("SIDKICK-pico base address 0x%02X selected\n", base_address);
       } else {
         printf("Error, incorrect base address 0x%02X (%u)!\n", addr, addr);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
     }
@@ -1822,6 +2098,8 @@ void config_skpico(int argc, char **argv)
           if (sid < 4) {
             printf("SID one from: %s to: %s\n", sid_types[skpico_config[0]], sid_types[sid]);
             skpico_config[0] = sid;
+          } else {
+            skpico_bad_value(argv[param_count - 1], sid);
           }
         }
         if (!strcmp(argv[param_count], "-s2") || !strcmp(argv[param_count], "--sidtwo")) {
@@ -1830,6 +2108,8 @@ void config_skpico(int argc, char **argv)
           if (sid < 5) {
             printf("SID two from: %s to: %s\n", sid_types[skpico_config[8]], sid_types[sid]);
             skpico_config[8] = sid;
+          } else {
+            skpico_bad_value(argv[param_count - 1], sid);
           }
         }
         if (!strcmp(argv[param_count], "-s1vol") || !strcmp(argv[param_count], "--sidone-volume")) {
@@ -1838,6 +2118,8 @@ void config_skpico(int argc, char **argv)
           if (vol >= 0 && vol <= 14) {
             printf("SID one volume from: %d to: %d\n", skpico_config[3], vol);
             skpico_config[3] = vol;
+          } else {
+            skpico_bad_value(argv[param_count - 1], vol);
           }
         }
         if (!strcmp(argv[param_count], "-s2vol") || !strcmp(argv[param_count], "--sidtwo-volume")) {
@@ -1847,6 +2129,8 @@ void config_skpico(int argc, char **argv)
             int s2volid = (is_u64fw ? 10 : 11);
             printf("SID two volume from: %d to: %d\n", skpico_config[s2volid], vol);
             skpico_config[s2volid] = vol;
+          } else {
+            skpico_bad_value(argv[param_count - 1], vol);
           }
         }
         if (!strcmp(argv[param_count], "-s1db") || !strcmp(argv[param_count], "--sidone-digiboost")) {
@@ -1855,6 +2139,8 @@ void config_skpico(int argc, char **argv)
           if (db >= 0 && db <= 14) {
             printf("SID one digiboost from: %d to: %d\n", skpico_config[1], db);
             skpico_config[1] = db;
+          } else {
+            skpico_bad_value(argv[param_count - 1], db);
           }
         }
         if (!strcmp(argv[param_count], "-s2db") || !strcmp(argv[param_count], "--sidtwo-digiboost")) {
@@ -1863,6 +2149,8 @@ void config_skpico(int argc, char **argv)
           if (db >= 0 && db <= 14) {
             printf("SID two digiboost from: %d to: %d\n", skpico_config[9], db);
             skpico_config[9] = db;
+          } else {
+            skpico_bad_value(argv[param_count - 1], db);
           }
         }
         if (!strcmp(argv[param_count], "-io") || !strcmp(argv[param_count], "--iopina5a8")) {
@@ -1872,9 +2160,12 @@ void config_skpico(int argc, char **argv)
             if (io < 6) {
               printf("SKPico SID 2 IO pin from: %s to: %s\n", sid2_address[skpico_config[10]], sid2_address[io]);
               skpico_config[10] = io;
+            } else {
+              skpico_bad_value(argv[param_count - 1], io);
             }
           } else {
             printf("Unable to set IO pin for Ultimate64 firmware versions\n");
+            cfg_fail(CFG_EXIT_USAGE);
           }
 
         }
@@ -1884,6 +2175,8 @@ void config_skpico(int argc, char **argv)
           if (clk < 3) {
             printf("SKPico clockspeed from: %s to: %s\n", clock_speed[skpico_config[59]], clock_speed[clk]);
             skpico_config[59] = clk;
+          } else {
+            skpico_bad_value(argv[param_count - 1], clk);
           }
         }
         if (!strcmp(argv[param_count], "-dd") || !strcmp(argv[param_count], "--digidetect")) {
@@ -1892,15 +2185,13 @@ void config_skpico(int argc, char **argv)
           if (digidetect <= 1 ) {
             printf("Digidetect from: %s to: %s\n", enabled[skpico_config[61]], enabled[digidetect]);
             skpico_config[61] = digidetect;
+          } else {
+            skpico_bad_value(argv[param_count - 1], digidetect);
           }
         }
       }
       // Default & and fallback
       if (skpico_config[2] != 1) skpico_config[2] =   1;  // register read
-      if (is_u64fw) skpico_config[11] =  14;  // fmopl volume default
-      skpico_config[12] =  7;  // panning
-      skpico_config[58] =  7;  // balance
-      skpico_config[61] =  1;  // digidetect on
       if (skpico_config[59] > 2) skpico_config[59] = 0;  // reset clockspeed to PAL if incorrect
 
       printf("Start writing config to profile %d\n", profile);
@@ -1927,6 +2218,11 @@ void config_skpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-dac") || !strcmp(argv[param_count], "--dacmode")) {
       param_count++;
       uint8_t skpicobuff[3] = {0};
+      if (value_missing(argv, param_count)) goto exit;
+      if (strcmp(argv[param_count], "mono") && strcmp(argv[param_count], "stereo")) {
+        printf("%s is not a DAC mode, use mono or stereo\n", argv[param_count]);
+        cfg_fail(CFG_EXIT_USAGE);
+      }
       if (!strcmp(argv[param_count], "mono")) {
         printf("Set SIDKICK-pico DAC mode to mono\n");
         memcpy(skpicobuff, &set_dac_mode_mono8, 3);
@@ -1955,19 +2251,28 @@ void print_help_separator(void)
 void print_help_extended(void)
 {
   printf("  -h itm,   --help item         : Show item help message, items are:\n");
-  printf("                                  options,sidchips,config,features,network,presets,ini,manual,midi,other\n");
+  printf("                                  all,help,options,sidchips,clone,config,features,network,presets,ini,manual,midi,other\n");
+  printf("                                  or the first three letters of each item\n");
+  return;
+}
+
+void print_help_help(void)
+{
+  printf("--[HELP]----------------------------------------------------------------------------------------------------------------\n");
+  printf("  -h all,   --help all          : Show full help message with all sections\n");
+  print_help_extended();
+  printf("  -h,       --help              : Show this help message\n");
+  printf("¹ -v,       --version           : Read and print USBSID-Pico firmware version\n");
+  printf("  -lb,      --list-boards       : List every attached board's serial number and exit\n");
+  printf("  -b=ID,    --board=ID          : Connect to board ID (index from -lb) or serial, default first board\n");
+  printf("  Exit code:                      0 done or help, 1 board or transport failure, 2 usage error or refused\n");
+
   return;
 }
 
 void print_help_options(void)
 {
   printf("--[OPTIONS]-------------------------------------------------------------------------------------------------------------\n");
-  printf("  -h,       --help              : Show this help message\n");
-  print_help_extended();
-  printf("                                  or the first three letters of each item\n");
-  printf("¹ -v,       --version           : Read and print USBSID-Pico firmware version\n");
-  printf("  -lb,      --list-boards       : List every attached board's serial number and exit\n");
-  printf("  -b=ID,    --board=ID          : Connect to board ID (index from -lb) or serial, default first board\n");
   printf("  -reboot,  --reboot-usp        : Reboot USBSID-Pico\n");
   printf("  -boot,    --bootloader        : Reboot USBSID-Pico to the bootloader for firmware upload\n");
   printf("  -skpico   --sidkickpico       : Enter SIDKICK-pico config mode (skips any non skpico command following this command)\n");
@@ -1992,6 +2297,54 @@ void print_help_sidchips(void)
   printf("                                  2: Reflex detection routine\n");
   printf("                                  3: Voice 3 delayed waveform detection routine (Some clones)\n");
   printf("¹ -dclone,  --detect-clone-types: Send clone autodetect command to device, returns the config as with '-r' afterwards\n");
+  printf("                                  Clone chip type and capability commands: see `-h clone`\n");
+
+  return;
+}
+
+void print_help_clone(void)
+{
+  printf("--[CLONE CHIPS]---------------------------------------------------------------------------------------------------------\n");
+  printf("  Needs firmware with clone commands. S = socket 1 or 2, N = SID 1 or 2 in that socket\n");
+  printf("¹ --clone-caps [S [N]]          : Show what the clone chip of each SID can do: chip, SID types, variants, persistence, flags\n");
+  printf("                                  No arguments lists all four SID's, S alone lists both SID's of that socket\n");
+  printf("¹ --clone-set-type S N TYPE [VARIANT]\n");
+  printf("                                : Set the SID type of a clone chip and update the board config\n");
+  printf("                                  TYPE: 6581, 8580 or fmopl (or 3, 2, 4), no fmopl for a SKPico with Ultimate64 firmware\n");
+  printf("                                  VARIANT: 0 (default, chip default) to 7 or a name, default 0\n");
+  printf("                                  Names: digiboost (SKPico 8580), r2 r3 r4 r4ar (SIDEmu 6581), r5 (SIDEmu 8580),\n");
+  printf("                                  custom1 custom2 custom3 (SIDEmu)\n");
+  printf("¹ --clone-sync [MASK]           : Save the clone chips that need an explicit save and save the board config\n");
+  printf("                                  MASK bit 0 socket 1, bit 1 socket 2, 0 or empty for both\n");
+  printf("                                  Prints the status of each SID, not selected sockets are shown as such\n");
+  printf("¹ --clone-keys [CHIP]           : List the settings keys, values and flags of the clone chips, needs no board\n");
+  printf("                                  CHIP: pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid, no argument lists all\n");
+  printf("¹ --clone-get S N [KEY ...|all] : Read settings of the clone chip, prints KEY=VALUE lines, no key or 'all' reads every key\n");
+  printf("                                  The values are valid input for --clone-set, read only keys are refused there\n");
+  printf("¹ --clone-set S N KEY=VALUE ... : Set settings of the clone chip, all pairs in one session, each is read back and verified\n");
+  printf("                                  Live only: the chip keeps them in RAM, there is no flash save except '--clone-sync'\n");
+  printf("                                  VALUE: a name or a number, a bare number is the index of the name, for example\n");
+  printf("                                  `--clone-set 1 1 filter-8580-central=6khz` or `osc2=off pot-smoothing-x=5`\n");
+  printf("                                  The type keys (type, model, sid1-type, sid2-type, sidS-quick-type, filter) go through the firmware type command, never a bus write\n");
+  printf("                                  SKPico, FPGASID: N is ignored, the key names the SID. SKPico writes the whole 64 byte profile live (never flash),\n");
+  printf("                                  keys differ on Ultimate64 firmware (fm-volume, sid2-volume), FPGASID is never stored, its sid2- keys need FPGA revision 7\n");
+  printf("                                  SKPico sid2-type 4 and up: regular firmware fmopl fm-passive, Ultimate64 firmware 6581-pst 8580-pst 8580-boost-pst\n");
+  printf("                                  Ultimate64 firmware writes sid2-type none and the pst values with the profile (no FMOpl),\n");
+  printf("                                  the board config keeps its SID 2 type\n");
+  printf("                                  SKPico fw-version is the version string, Ultimate64 firmware shows /UDAC64 or /UPWM64\n");
+  printf("  --clone-dry-run                 : Modifier for get, set, set-type and sync: print the register sequence, send nothing\n");
+  printf("  --clone-chip NAME               : Chip for the keys, with --clone-dry-run no board is needed (offsets are shown relative to the chip base)\n");
+  printf("                                  With a board the chip must match the chip type of the socket, else nothing is sent\n");
+  printf("  Raw access: the chip, the acknowledged config, the mirror state and the chip identity are checked before a sequence.\n");
+  printf("  Raw reads wait at most 500 ms for the reply, a read without reply fails the command (exit 1), the exit steps still run.\n");
+  printf("  Press Ctrl+C once to stop after the current step and twice to end the tool.\n");
+  printf("  Before a type change or sync the board is probed, a busy board (config awaiting '-ack', SID tests,\n");
+  printf("  reset or pause, a heavy operation) gets nothing sent. A type change can take several seconds.\n");
+  printf("  Combine:                        `cfg_usbsid --clone-set-type 1 1 8580 --clone-sync`\n");
+  printf("  Save:                           Use '--clone-sync', not '-s', to store clone chip type changes\n");
+  printf("                                  The type is set in the chip and the board config together, do not set it with '-w'\n");
+  printf("  Exit code:                      0 ok, 1 failure (firmware status not OK, no reply), 2 refused or bad argument (nothing sent)\n");
+  printf("                                  A failing clone option ends the run, later options are not executed\n");
 
   return;
 }
@@ -2164,7 +2517,8 @@ void print_help_manual(void)
   printf("  -rgbsid N,--rgb-sidtouse N    : Set the SID number the RGBLED uses (1, 2, 3 or 4)\n");
   printf("  -br N,    --rgb-brightness N  : Set the RGBLED Brightness to N (0 ~ 255)\n");
   printf("  -fm N,    --fmopl-enabled N   : FMOpl is Enabled (1) or Disabled (0)\n");
-  printf("   (Requires a socket set to Clone chip and chiptype to FMOpl)\n");
+  printf("                                  1: use the SID typed FMOpl in the board config, sent after the other settings,\n");
+  printf("                                  exit with code 2 and a warning when no SID can hold it. 0: clear FMOpl\n");
   printf("  -au ,     --audio-switch N    : Set the mono/stereo audio switch (PCB v1.3+ only!)\n");
   printf("                                  0: %s, 1:%s\n", mono_stereo[0], mono_stereo[1]);
   printf("  -la N,    --lockaudio N       : Lock the audio switch from being changed: True (1) False (0)\n");
@@ -2176,13 +2530,13 @@ void print_help_manual(void)
   printf("  -chip N,  --chiptype N        : Set the socket chiptype to:\n");
   printf("                                  0: %s, 1: %s, 2: %s, 3: %s, 4: %s\n",
          chiptypes[0], chiptypes[1], chiptypes[2], chiptypes[3], chiptypes[4]);
-  printf("                                  5: %s, 6: %s, 7: %s, 8: %s\n",
-         chiptypes[5], chiptypes[6], chiptypes[7], chiptypes[8]);
+  printf("                                  5: %s, 6: %s, 7: %s, 8: %s, 9: %s\n",
+         chiptypes[5], chiptypes[6], chiptypes[7], chiptypes[8], chiptypes[9]);
   printf("  -sid1 N,  --sid1type N        : Set the 1st SID type for the socket to:\n");
   printf("  -sid2 N,  --sid2type N        : Set the 2nd SID type for the socket to:\n");
   printf("                                  0: %s, 1: %s, 2: %s, 3: %s, 4: %s\n",
          sidtypes[0], sidtypes[1], sidtypes[2], sidtypes[3], sidtypes[4]);
-  printf("                                  (Available for 'Clone' chiptype only!)\n");
+  printf("                                  (FMOpl is refused on SID 1 of a SKPico socket)\n");
   printf("  -a1 N,    --as-one N          : Socket 2 mirrors socket 1 (Socket 2 setting only!)\n");
   printf("                                  Enabled (1) or Disabled (0)\n");
   printf("  Combine:                        `cfg_usbsid -w -c 1 -led 1 -rgb 1 -br 64 -a`\n");
@@ -2221,8 +2575,10 @@ void print_help_other(void)
 
 void print_help_all(void)
 {
+  print_help_help();
   print_help_options();
   print_help_sidchips();
+  print_help_clone();
   print_help_config();
   print_help_features();
   print_help_network();
@@ -2264,11 +2620,12 @@ void print_help(const char * help)
       }
     }
     printf("Incorrect or unparsable help option!\n");
+    cfg_fail(CFG_EXIT_USAGE);
     printf("--[USAGE]-------------------------------------------------------------------------------------------------------------\n");
     print_help_extended();
     print_help_separator();
   } else {
-    print_help_all();
+    print_help_help();
     print_help_separator();
   }
 
@@ -2291,12 +2648,65 @@ static void flush_pending_save(void)
   return;
 }
 
+/* Options consumed by '-w', each takes a value */
+static const char * const write_opts[] = {
+  "-c", "--sid-clock", "-au", "--audio-switch", "-la", "--lockaudio", "-rxring", "--rx-ring",
+  "-fm", "--fmopl-enabled", "-led", "--led-enabled", "-lbr", "--led-breathe",
+  "-rgb", "--rgb-enabled", "-rgbbr", "--rgb-breathe", "-br", "--rgb-brightness",
+  "-rgbsid", "--rgb-sidtouse", "-sock", "--socket", NULL
+};
+/* Options consumed by '-w' with '-sock' */
+static const char * const socket_opts[] = {
+  "-test", "--test", "-a1", "--as-one", "-en", "--enabled", "-ds", "--dualsid",
+  "-chip", "--chiptype", "-sid1", "--sid1type", "-sid2", "--sid2type", NULL
+};
+/* Option consumed by '-w' with '-c' */
+static const char * const clock_opts[] = { "-l", "--lockclockrate", NULL };
+
+/* True when either name is on the command line */
+static bool has_arg(int argc, char **argv, const char *a, const char *b)
+{
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], a) || !strcmp(argv[i], b)) return true;
+  }
+  return false;
+}
+
+/**
+ * @brief: Report an option no branch of config_usbsidpico() handled. Options
+ *   that '-w' reads and plain values pass.
+ *
+ */
+static void check_unhandled(int argc, char **argv, const char *arg)
+{
+  if (arg[0] != '-') return;
+  const bool w = has_arg(argc, argv, "-w", "--write-config");
+  const char *needs = NULL;
+  if (arg_in(arg, write_opts)) {
+    if (!w) needs = "-w";
+  } else if (arg_in(arg, socket_opts)) {
+    if (!w || !has_arg(argc, argv, "-sock", "--socket")) needs = "-w -sock N";
+  } else if (arg_in(arg, clock_opts)) {
+    if (!w || !has_arg(argc, argv, "-c", "--sid-clock")) needs = "-w -c N";
+  } else {
+    printf("Unknown option '%s'\n", arg);
+    cfg_fail(CFG_EXIT_USAGE);
+    return;
+  }
+  if (needs == NULL) return;
+  printf("Option '%s' requires %s\n", arg, needs);
+  cfg_fail(CFG_EXIT_USAGE);
+}
+
 void config_usbsidpico(int argc, char **argv)
 {
+  const int full_argc = argc;  /* '-configr' lowers argc */
   for (int param_count = 1; param_count < argc; param_count++) {
     if (!strcmp(argv[param_count], "-h") || !strcmp(argv[param_count], "--help")) {
       pending_save = false;
+      const int code = cfg_exit_code;  /* argv[2] is not always a help item */
       print_help(argv[2]);
+      cfg_exit_code = code;
       break;
     }
 
@@ -2321,6 +2731,11 @@ void config_usbsidpico(int argc, char **argv)
         printf("No sidnumber given, testing all available SID's!\n");
       } else {
         testno = atoi(argv[param_count++]);
+      }
+      if (testno < 0 || testno > 4) {
+        printf("%d is not a correct SID test number!\n", testno);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
       }
       const char * sidaddr[] = {"0x00","0x20","0x40","0x60"};
       printf("Starting SID test for %s%s\n", (testno == 0 ? "all SID's" : "SID at address: "), (testno == 0 ? " " : sidaddr[testno-1]));
@@ -2452,9 +2867,11 @@ void config_usbsidpico(int argc, char **argv)
     }
     if (!strcmp(argv[param_count], "-sc") || !strcmp(argv[param_count], "--set-clock")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int clockrate = atoi(argv[param_count]);
       if(clockrate >= count_of(clockrates)) {
         printf("%d is not a correct clockrate option!\n", clockrate);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set SID clockrate to %d\n", clockrates[clockrate]);
@@ -2463,9 +2880,11 @@ void config_usbsidpico(int argc, char **argv)
     }
     if (!strcmp(argv[param_count], "-lc") || !strcmp(argv[param_count], "--lock-clockrate")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int lock = atoi(argv[param_count]);
       if(lock > 1) {
         printf("%d is not a correct lock clockrate option!\n", lock);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Locking and saving the clockrate from being changed\n");
@@ -2505,6 +2924,7 @@ void config_usbsidpico(int argc, char **argv)
     }
     if (!strcmp(argv[param_count], "-sau") || !strcmp(argv[param_count], "--set-audio")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int sw = atoi(argv[param_count]);
       printf("Set mono/stereo audio switch to '%s' and save config\n", mono_stereo[sw]);
       write_config_command(SET_AUDIO, sw, 0x1, 0x0, 0x0);
@@ -2512,9 +2932,11 @@ void config_usbsidpico(int argc, char **argv)
     }
     if (!strcmp(argv[param_count], "-lau") || !strcmp(argv[param_count], "--lock-audio")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int lock = atoi(argv[param_count]);
       if(lock > 1) {
         printf("%d is not a correct lock audio switch option!\n", lock);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Lock audio switch from being changed set to '%s'\n", truefalse[lock]);
@@ -2540,11 +2962,13 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-sapp") || !strcmp(argv[param_count], "--set-c64-app")) {
       if (++param_count >= argc) {
         printf("Missing C64 MIDI app number!\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       int app = atoi(argv[param_count]);
       if (app < 0 || app >= (int)count_of(c64_midiapps)) {
         printf("%d is not a correct C64 MIDI app option!\n", app);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       if (!require_emulator_support()) goto exit;
@@ -2588,6 +3012,7 @@ void config_usbsidpico(int argc, char **argv)
       param_count++;
       if (argv[param_count] == NULL) {
         printf("No SSID supplied\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Setting WiFi SSID\n");
@@ -2599,6 +3024,7 @@ void config_usbsidpico(int argc, char **argv)
       param_count++;
       if (argv[param_count] == NULL) {
         printf("No PSK supplied\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Setting WiFi PSK\n"); /* Never log or print the value itself */
@@ -2610,6 +3036,7 @@ void config_usbsidpico(int argc, char **argv)
       param_count++;
       if (argv[param_count] == NULL) {
         printf("No hostname supplied\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Setting WiFi hostname\n");
@@ -2619,9 +3046,11 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-wen") || !strcmp(argv[param_count], "--wifi-enable")) {
       if (!require_wifi_support()) goto exit;
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int en = atoi(argv[param_count]);
       if (en > 1) {
         printf("%d is not an enable option!\n", en);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set WiFi to: %s\n", enabled[en]);
@@ -2631,9 +3060,11 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-nsden") || !strcmp(argv[param_count], "--nsd-enable")) {
       if (!require_nsd_support()) goto exit;
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int en = atoi(argv[param_count]);
       if (en > 1) {
         printf("%d is not an enable option!\n", en);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set Network SID Device to: %s\n", enabled[en]);
@@ -2644,12 +3075,15 @@ void config_usbsidpico(int argc, char **argv)
       if (!require_net_support()) goto exit;
       if (!board_has_nsd()) {
         printf("This firmware does not support toggling discovery, update firmware\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int en = atoi(argv[param_count]);
       if (en > 1) {
         printf("%d is not an enable option!\n", en);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set Discovery to: %s\n", enabled[en]);
@@ -2659,9 +3093,11 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-nsdp") || !strcmp(argv[param_count], "--nsd-port")) {
       if (!require_nsd_support()) goto exit;
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int port = atoi(argv[param_count]);
       if (port <= 0 || port > 0xFFFF) {
         printf("%d is not a correct port number!\n", port);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set Network SID Device port to: %d\n", port);
@@ -2673,6 +3109,7 @@ void config_usbsidpico(int argc, char **argv)
       param_count++;
       if (argv[param_count] == NULL) {
         printf("No IP mode supplied, use dhcp, static or server\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       int mode;
@@ -2681,6 +3118,7 @@ void config_usbsidpico(int argc, char **argv)
       else if (!strcmp(argv[param_count], "server") || !strcmp(argv[param_count], "2")) mode = 2;
       else {
         printf("%s is not an IP mode, use dhcp, static or server!\n", argv[param_count]);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set USB network IP mode to: %s (use -unapply to persist and apply)\n", usbnet_ip_modes[mode]);
@@ -2693,11 +3131,13 @@ void config_usbsidpico(int argc, char **argv)
       uint8_t addr[12] = { 0 };
       if (argv[param_count] == NULL || !parse_usbnet_static(argv[param_count], addr)) {
         printf("Use -unst <ip>,<netmask>[,<gateway>] with dotted quads, e.g. 192.168.65.1,255.255.255.0,192.168.65.254\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       if ((addr[0] == 0 && addr[1] == 0 && addr[2] == 0 && addr[3] == 0)
         || (addr[0] == 255 && addr[1] == 255 && addr[2] == 255 && addr[3] == 255)) {
         printf("IP address %u.%u.%u.%u is not usable!\n", addr[0], addr[1], addr[2], addr[3]);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set USB network static IP to: %u.%u.%u.%u netmask %u.%u.%u.%u gateway %u.%u.%u.%u (use -unapply to persist and apply)\n",
@@ -2739,9 +3179,11 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-bten") || !strcmp(argv[param_count], "--bt-nsd-enable")) {
       if (!require_wifi_support()) goto exit;
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int en = atoi(argv[param_count]);
       if (en > 1) {
         printf("%d is not an enable option!\n", en);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Set Bluetooth Network SID Device to: %s\n", enabled[en]);
@@ -2751,9 +3193,11 @@ void config_usbsidpico(int argc, char **argv)
 
     if (!strcmp(argv[param_count], "-sad") || !strcmp(argv[param_count], "--sock-autodetect")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int det = atoi(argv[param_count]);
       if(det > 1) {
         printf("%d is not a correct socket autodetect option!\n", det);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Disable automatic socket change detection on boot set to '%s'\n", enabled[det]);
@@ -2762,9 +3206,11 @@ void config_usbsidpico(int argc, char **argv)
     }
     if (!strcmp(argv[param_count], "-pad") || !strcmp(argv[param_count], "--preset-detect")) {
       param_count++;
+      if (value_missing(argv, param_count)) goto exit;
       int det = atoi(argv[param_count]);
       if(det > 1) {
         printf("%d is not a correct preset autodetect option!\n", det);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       printf("Disable silent automatic detection on preset select set to '%s'\n", enabled[det]);
@@ -2775,13 +3221,13 @@ void config_usbsidpico(int argc, char **argv)
       param_count++;
       if (param_count >= argc) {
         printf("-lclk requires a value: 0 or 1\n");
-        cfg_exit_code = 1;
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       int lnk = atoi(argv[param_count]);
       if (lnk > 1 || lnk < 0) {
         printf("%d is not a correct clock link option, use 0 or 1\n", lnk);
-        cfg_exit_code = 1;
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       flush_pending_save();
@@ -2792,19 +3238,19 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-rxring") || !strcmp(argv[param_count], "--rx-ring")) {
       if (!fw_has_rxring()) {
         printf("USB RX ringbuffer needs firmware newer than v0.8.1\n");
-        cfg_exit_code = 1;
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       param_count++;
       if (param_count >= argc) {
         printf("-rxring requires a value: 0 or 1\n");
-        cfg_exit_code = 1;
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       int rx = atoi(argv[param_count]);
       if (rx > 1 || rx < 0) {
         printf("%d is not a correct USB RX ringbuffer option, use 0 or 1\n", rx);
-        cfg_exit_code = 1;
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       flush_pending_save();
@@ -2815,6 +3261,11 @@ void config_usbsidpico(int argc, char **argv)
     int size = 0;
     if (!strcmp(argv[param_count], "-configr")) {
       param_count++;  /* skip usbsid executable and -config self */
+      if (argv[param_count] == NULL || argv[param_count + 1] == NULL) {
+        printf("-configr requires N followed by -config\n");
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
       size = atoi(argv[param_count++]);
       printf("size %d\n", size);
       argc-=2;
@@ -2827,9 +3278,16 @@ void config_usbsidpico(int argc, char **argv)
       uint8_t cmd = 0, a = 0, b = 0, c = 0, d = 0;
       if (argc <= 2) {
         printf("Unable to continue without required arguments, exiting...\n");
-        exit(0);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
       }
       if (argc > 8) {
+        if (argc > MAX_BUFFER_SIZE) {  /* Fit 2 header bytes and the values in one frame */
+          printf("-config takes at most %d values, got %d, nothing sent\n",
+            MAX_BUFFER_SIZE - 2, argc - 2);
+          cfg_fail(CFG_EXIT_USAGE);
+          goto exit;  /* Drop the deferred save */
+        }
         uint8_t test_buffer[MAX_BUFFER_SIZE] = {0};
         test_buffer[0] = ((COMMAND << 6) | CONFIG);
         test_buffer[1] = WRITE_CONFIG;
@@ -2840,6 +3298,14 @@ void config_usbsidpico(int argc, char **argv)
         print_cfg_buffer(test_buffer, MAX_BUFFER_SIZE);
         write_chars(test_buffer, MAX_BUFFER_SIZE);
         break;
+      }
+      const int wanted = (argc >= 7) ? 5 : argc - 2;  /* Values read below */
+      for (int i = 0; i < wanted; i++) {
+        if (argv[param_count + i] == NULL) {
+          printf("Unable to continue without required arguments, exiting...\n");
+          cfg_fail(CFG_EXIT_USAGE);
+          goto exit;
+        }
       }
       if (argc >= 3)  cmd = strtol(argv[param_count++], NULL, 16);
       if (argc >= 4)  a = strtol(argv[param_count++], NULL, 16);
@@ -2872,42 +3338,52 @@ void config_usbsidpico(int argc, char **argv)
       continue;
     }
     if (!strcmp(argv[param_count], "-command")) {
-      param_count++;  /* skip usbsid executable and -config self */
-      uint8_t cmd = 0, a = 0, b = 0, c = 0, d = 0, e = 0;
-      if (argc <= 2) {
+      param_count++;  /* skip usbsid executable and -command self */
+      const int argcnt = (full_argc - param_count);  /* Values after -command */
+      const uint8_t cmd = (argcnt > 0) ? strtol(argv[param_count], NULL, 16) : 0;
+      if (argcnt <= 0 || argcnt < command_min_args(cmd)) {
         printf("Unable to continue without required arguments, exiting...\n");
-        exit(0);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
       }
-      printf("Got %d args: ", argc);
-      if (argc >= 3) {
-        cmd = strtol(argv[param_count++], NULL, 16);
-        printf("%02x ", cmd);
+      if (argcnt > MAX_BUFFER_SIZE) {  /* Fit the frame in one USB packet */
+        printf("-command takes at most %d values, command byte included, got %d, nothing sent\n",
+          MAX_BUFFER_SIZE, argcnt);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;  /* Drop the deferred save */
       }
-      if (argc >= 4) {
-        a = strtol(argv[param_count++], NULL, 16);
-        printf("%02x ", a);
-      }
-      if (argc >= 5) {
-        b = strtol(argv[param_count++], NULL, 16);
-        printf("%02x ",b);
-      }
-      if (argc >= 6) {
-        c = strtol(argv[param_count++], NULL, 16);
-        printf("%02x ", c);
-      }
-      if (argc >= 7) {
-        d = strtol(argv[param_count++], NULL, 16);
-        printf("%02x ", d);
-      }
-      if (argc >= 8) {
-        e = strtol(argv[param_count++], NULL, 16);
-        printf("%02x ", e);
+      printf("Got %d args, commands: ", argc);
+      uint8_t buf[argcnt];
+      for (int i = 0; i < argcnt; i++) {
+        buf[i] = strtol(argv[param_count++], NULL, 16);
+        printf("%02x ", buf[i]);
       }
       printf("\n");
 
-      if (cmd <= 0xF0) {
-        printf("Sending: 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x\n", cmd, a, b, c, d);
-        uint8_t buf[5] = { cmd, a, b, c, d };
+      if (((cmd & 0xF0) == 0x40) && ((cmd & 0x0F) > 0)) {
+        printf("Reading registers: ");
+        for (int i = 1; i < count_of(buf); i++) {
+          printf("$%02x ", buf[i]);
+        }
+        printf("\n");
+        write_chars(buf, count_of(buf));
+        int len;
+        memset(read_data_max, 0, count_of(read_data_max));
+        const int regs = (argcnt - 1 < (int)count_of(read_data_max)) ? argcnt - 1 : (int)count_of(read_data_max);
+        len = read_chars(read_data_max, regs);
+        printf("Result (%d): ", len);
+        for (int i = 0; i < len && i < regs; i++) {
+          printf("$%02x:%02x  ", buf[i+1], read_data_max[i]);
+        }
+        printf("\n");
+      }
+      else if (cmd <= 0xF0) {
+        printf("Sending:");
+        for (int i = 0; i < argcnt; i++) {
+          printf(" 0x%02x", buf[i]);
+        }
+        printf("\n");
+        // uint8_t buf[5] = { cmd, cmdargs[0], cmdargs[1], cmdargs[2], cmdargs[3] };
         write_chars(buf, count_of(buf));
         if ((cmd & 0xF0) == 0x40 || cmd == 0xC4) {
           int len;
@@ -2925,25 +3401,32 @@ void config_usbsidpico(int argc, char **argv)
           len = read_chars(read_data, count_of(read_data));
           printf("[R %u] %02X\n", len, read_data[0]);
         }
-      } */ else if (cmd == 0xFF) {
-        printf("Sending: 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x\n", a, b, c, d, e);
-        uint8_t buf[5] = { a, b, c, d, e };
+      } */
+      else if (cmd == 0xFF) {
+        uint8_t frame[5] = { buf[1], buf[2], buf[3], buf[4], buf[5] };
+        printf("Sending: 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x\n",
+          frame[0], frame[1], frame[2], frame[3], frame[4]);
         for (int i = 0; i < 50; i++)
-          write_chars(buf, count_of(buf));
-      } else if (cmd == 0xFE) {
-        printf("Sending: 0x%02x: 0x%02x (0x%02x & 0x%02x) * 31\n", 0x80, a, b, c);
-        uint8_t temp1[2] = {a, b};
-        uint8_t temp2[2] = {a, c};
-        uint8_t buf[63];
-        buf[0] = (0x0 | 63);
+          write_chars(frame, count_of(frame));
+      }
+      else if (cmd == 0xFE) {
+        printf("Sending: 0x%02x: 0x%02x (0x%02x & 0x%02x) * 31\n", 0x80, buf[1], buf[2], buf[3]);
+        uint8_t temp1[2] = {buf[1], buf[2]};
+        uint8_t temp2[2] = {buf[1], buf[3]};
+        uint8_t mbuf[63];
+        mbuf[0] = (0x0 | 63);
         printf("[BUFFER] ");
-        for (int i = 1; i < 63; i+=4) {
-          memcpy(buf+i, temp1, 2);
-          memcpy(buf+(i+2), temp2, 2);
-          printf("$%02X:$%02X $%02X:$%02X ", buf[i], buf[i+1], buf[i+2], buf[i+3]);
+        for (int i = 1; i + 1 < (int)count_of(mbuf); i+=2) {
+          memcpy(mbuf+i, ((i % 4) == 1) ? temp1 : temp2, 2);  /* Alternate the pairs */
+          printf("$%02X:$%02X ", mbuf[i], mbuf[i+1]);
         }
         printf("\n");
-        write_chars(buf, count_of(buf));
+        write_chars(mbuf, count_of(mbuf));
+      }
+      else {
+        printf("Command 0x%02x is not supported, nothing sent\n", cmd);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;  /* Drop the deferred save */
       }
 
       break;
@@ -2976,6 +3459,14 @@ void config_usbsidpico(int argc, char **argv)
       print_config();
       continue;
     }
+    if (cfg_clone_is_opt(argv[param_count])) {
+      int clone_rc = cfg_clone_opt(us, argc, argv, &param_count);
+      if (clone_rc != CFG_CLONE_EXIT_OK) {
+        cfg_fail(clone_rc);
+        goto exit;  /* Skip later options and the deferred '-s' */
+      }
+      continue;
+    }
     if (!strcmp(argv[param_count], "-auto") || !strcmp(argv[param_count], "--auto-detect-all")) {
       bool reboot = ((argv[param_count+1] != NULL) && !startsWith(argv[param_count+1], "-")) ? atoi(argv[++param_count]) : 1;
       if (reboot) flush_pending_save();
@@ -2987,7 +3478,10 @@ void config_usbsidpico(int argc, char **argv)
         }
         printf("Waiting 5 seconds for USBSID-Pico to reboot...\n");
         sleep(5);
-        usbsid_init();
+        if (usbsid_init() != 0) {
+          cfg_fail(CFG_EXIT_FAIL);
+          goto exit;
+        }
         read_config();
       }
       printf("Printing config\n");
@@ -2998,13 +3492,16 @@ void config_usbsidpico(int argc, char **argv)
     if (!strcmp(argv[param_count], "-w") || !strcmp(argv[param_count], "--write-config")) {
       printf("Reading config\n");
       read_config();
+      bool fmopl_pending = false;  /* '-fm 1', sent after all other settings */
       for (int pc = 1; pc < argc; pc++) {
 
         if (!strcmp(argv[pc], "-c") || !strcmp(argv[pc], "--sid-clock")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int clockrate = atoi(argv[pc]);
           if(clockrate >= count_of(clockrates)) {
             printf("%d is not a correct clockrate option!\n", clockrate);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set SID clockrate from %d to: %d\n", usbsid_config.clock_rate, clockrates[clockrate]);
@@ -3013,12 +3510,14 @@ void config_usbsidpico(int argc, char **argv)
           for (int pcl = 1; pcl < argc; pcl++) {
             if (!strcmp(argv[pcl], "-l") || !strcmp(argv[pcl], "--lockclockrate")) {
               pcl++;
+              if (value_missing(argv, pcl)) goto exit;
               int lock = atoi(argv[pcl]);
-              if(lock > 1) {
+              if(lock < 0 || lock > 1) {
                 printf("%d is not a correct lock clockrate option!\n", lock);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
-              usbsid_config.lock_clockrate = pcl;
+              usbsid_config.lock_clockrate = lock;
             }
           }
           write_config_command(SET_CONFIG, 0x0, clockspeed_n(usbsid_config.clock_rate), usbsid_config.lock_clockrate, 0x0);
@@ -3026,6 +3525,7 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-au") || !strcmp(argv[pc], "--audio-switch")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int sw = atoi(argv[pc]);
           printf("Set mono/stereo audio switch from '%s' to '%s'\n", mono_stereo[usbsid_config.stereo_en], mono_stereo[sw]);
           write_config_command(SET_CONFIG, 0xA, sw, 0x0, 0x0);
@@ -3033,6 +3533,7 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-la") || !strcmp(argv[pc], "--lockaudio")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int sw = atoi(argv[pc]);
           printf("Set lock mono/stereo audio switch from '%s' to '%s'\n", truefalse[usbsid_config.lock_audio_sw], truefalse[sw]);
           write_config_command(SET_CONFIG, 0xB, sw, 0x0, 0x0);
@@ -3041,14 +3542,14 @@ void config_usbsidpico(int argc, char **argv)
         if (!strcmp(argv[pc], "-rxring") || !strcmp(argv[pc], "--rx-ring")) {
           if (!fw_has_rxring()) {
             printf("USB RX ringbuffer needs firmware newer than v0.8.1\n");
-            cfg_exit_code = 1;
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           pc++;
           int rx = (pc < argc) ? atoi(argv[pc]) : -1;
           if (rx < 0 || rx > 1) {
             printf("USB RX ringbuffer option must be 0 or 1\n");
-            cfg_exit_code = 1;
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set USB RX ringbuffer from %s to: %s (applies after save and reboot)\n", enabled[usbsid_config.rx_ring], enabled[rx]);
@@ -3058,21 +3559,26 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-fm") || !strcmp(argv[pc], "--fmopl-enabled")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int en = atoi(argv[pc]);
-          if(en >= count_of(enabled)) {
+          if(en < 0 || en >= count_of(enabled)) {
             printf("%d is not an enable option!\n", en);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set FMOpl from %s to: %s\n", enabled[usbsid_config.FMOpl.enabled], enabled[en]);
           usbsid_config.FMOpl.enabled = en;
-          write_config_command(SET_CONFIG, 0x9, en, 0x0, 0x0);
+          fmopl_pending = (en == 1);
+          if (en == 0) write_config_command(SET_CONFIG, BOARD_FMOPL, 0x0, 0x0, 0x0);
           continue;
         }
         if (!strcmp(argv[pc], "-led") || !strcmp(argv[pc], "--led-enabled")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int en = atoi(argv[pc]);
           if(en >= count_of(enabled)) {
             printf("%d is not an enable option!\n", en);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set LED from %s to: %s\n", enabled[usbsid_config.LED.enabled], enabled[en]);
@@ -3082,9 +3588,11 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-lbr") || !strcmp(argv[pc], "--led-breathe")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int en = atoi(argv[pc]);
           if(en >= count_of(enabled)) {
             printf("%d is not an enable option!\n", en);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set LED idle breathing from %s to: %s\n", enabled[usbsid_config.LED.idle_breathe], enabled[en]);
@@ -3094,9 +3602,11 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-rgb") || !strcmp(argv[pc], "--rgb-enabled")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int en = atoi(argv[pc]);
           if(en >= count_of(enabled)) {
             printf("%d is not an enable option!\n", en);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set RGBLED from %s to: %s\n", enabled[usbsid_config.RGBLED.enabled], enabled[en]);
@@ -3106,9 +3616,11 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-rgbbr") || !strcmp(argv[pc], "--rgb-breathe")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int en = atoi(argv[pc]);
           if(en >= count_of(enabled)) {
             printf("%d is not an enable option!\n", en);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set RGBLED idle breathing from %s to: %s\n", enabled[usbsid_config.RGBLED.idle_breathe], enabled[en]);
@@ -3118,9 +3630,11 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-br") || !strcmp(argv[pc], "--rgb-brightness")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int brightness = atoi(argv[pc]);
           if(brightness < 0 || brightness > 255) {
             printf("%d is not a correct brightness value!\n", brightness);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set RGBLED brightness from %d to: %d\n", usbsid_config.RGBLED.brightness, brightness);
@@ -3130,9 +3644,11 @@ void config_usbsidpico(int argc, char **argv)
         }
         if (!strcmp(argv[pc], "-rgbsid") || !strcmp(argv[pc], "--rgb-sidtouse")) {
           pc++;
+          if (value_missing(argv, pc)) goto exit;
           int sid = atoi(argv[pc]);
           if(sid == 0 || sid > 4) {
             printf("%d is not a correct SID number!\n", sid);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           printf("Set RGBLED SID to use from %d to: %d\n", usbsid_config.RGBLED.sid_to_use, sid);
@@ -3143,31 +3659,23 @@ void config_usbsidpico(int argc, char **argv)
 
         if (!strcmp(argv[pc], "-sock") || !strcmp(argv[pc], "--socket")) {
           pc++;
-          int socket = atoi(argv[pc]);
-          if (socket == 0 || socket > 2) {
-            printf("Incorrect socket number: %d\n", socket);
+          if (value_missing(argv, pc)) goto exit;
+          int socket = socket_number(argv[pc]);
+          if (socket == 0) {
+            printf("Incorrect socket number: %s\n", argv[pc]);
+            cfg_fail(CFG_EXIT_USAGE);
             goto exit;
           }
           char * str = (socket == 1 ? "One" : "Two");
-          struct { /* anonymous struct for type safety */
-            bool    enabled : 1;
-            bool    dualsid : 1;
-            //bool    act_as_one : 1;
-            uint8_t chiptype;
-            uint8_t clonetype;
-            uint8_t sid1type;
-            uint8_t sid2type;
-            /* warning: pointer type mismatch in conditional expression */
-          } *socket_pointer = (socket == 1 ? &usbsid_config.socketOne : &usbsid_config.socketTwo);
+          Socket * socket_pointer = (socket == 1 ? &usbsid_config.socketOne : &usbsid_config.socketTwo);
           for (int p = 1; p < argc; p++) {
 
             if (!strcmp(argv[p], "-test") || !strcmp(argv[p], "--test")) {
               printf("%d ?\n", socket_pointer->enabled);
               printf("%d ?\n", socket_pointer->dualsid);
               printf("%d ?\n", socket_pointer->chiptype);
-              printf("%d ?\n", socket_pointer->clonetype);
-              printf("%d ?\n", socket_pointer->sid1type);
-              printf("%d ?\n", socket_pointer->sid2type);
+              printf("%d ?\n", socket_pointer->sid1.type);
+              printf("%d ?\n", socket_pointer->sid2.type);
               if (socket == 2) printf("%d ?\n", usbsid_config.mirrored);
               goto exit;
             }
@@ -3176,11 +3684,13 @@ void config_usbsidpico(int argc, char **argv)
               p++;
               if (argv[p] == NULL) {
                 printf ("No argument supplied for option '%s'\n", argv[--p]);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               int asone = atoi(argv[p]);
               if (asone >= count_of(enabled)) {
                 printf("%d is not an enable option!\n", asone);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               printf("Set SocketTwo act-as-one from %s to: %s\n", enabled[usbsid_config.mirrored], enabled[asone]);
@@ -3193,11 +3703,13 @@ void config_usbsidpico(int argc, char **argv)
               p++;
               if (argv[p] == NULL) {
                 printf ("No argument supplied for option '%s'\n", argv[--p]);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               int en = atoi(argv[p]);
               if (en >= count_of(enabled)) {
                 printf("%d is not an enable option!\n", en);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               printf("Set Socket%s enabled from %s to: %s\n", str, enabled[socket_pointer->enabled], enabled[en]);
@@ -3210,11 +3722,13 @@ void config_usbsidpico(int argc, char **argv)
               p++;
               if (argv[p] == NULL) {
                 printf ("No argument supplied for option '%s'\n", argv[--p]);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               int en = atoi(argv[p]);
               if (en >= count_of(enabled)) {
                 printf("%d is not an dualsid option!\n", en);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               printf("Set Socket%s dualsid from %s to: %s\n", str, enabled[socket_pointer->dualsid], enabled[en]);
@@ -3227,11 +3741,13 @@ void config_usbsidpico(int argc, char **argv)
               p++;
               if (argv[p] == NULL) {
                 printf ("No argument supplied for option '%s'\n", argv[--p]);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               int t = atoi(argv[p]);
               if (t >= count_of(chiptypes)) {
                 printf("%d is not an chiptype option!\n", t);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               printf("Set Socket%s chiptype from %s to: %s\n", str, chiptypes[socket_pointer->chiptype], chiptypes[t]);
@@ -3243,16 +3759,18 @@ void config_usbsidpico(int argc, char **argv)
               p++;
               if (argv[p] == NULL) {
                 printf ("No argument supplied for option '%s'\n", argv[--p]);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               int t = atoi(argv[p]);
               if (t >= count_of(sidtypes)) {
                 printf("%d is not an sid1type option!\n", t);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
-              printf("Set Socket%s sid1type from %s to: %s\n", str, sidtypes[socket_pointer->sid1type], sidtypes[t]);
-              socket_pointer->sid1type = t;
-              write_config_command(SET_CONFIG, socket, 0x4, socket_pointer->sid1type, 0x0);
+              printf("Set Socket%s sid1type from %s to: %s\n", str, sidtypes[socket_pointer->sid1.type], sidtypes[t]);
+              socket_pointer->sid1.type = t;
+              write_config_command(SET_CONFIG, socket, 0x4, socket_pointer->sid1.type, 0x0);
               continue;
             }
 
@@ -3260,21 +3778,24 @@ void config_usbsidpico(int argc, char **argv)
               p++;
               if (argv[p] == NULL) {
                 printf ("No argument supplied for option '%s'\n", argv[--p]);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
               int t = atoi(argv[p]);
               if (t >= count_of(sidtypes)) {
                 printf("%d is not an sid2type option!\n", t);
+                cfg_fail(CFG_EXIT_USAGE);
                 goto exit;
               }
-              printf("Set Socket%s sid2type from %s to: %s\n", str, sidtypes[socket_pointer->sid2type], sidtypes[t]);
-              socket_pointer->sid2type = t;
-              write_config_command(SET_CONFIG, socket, 0x5, socket_pointer->sid2type, 0x0);
+              printf("Set Socket%s sid2type from %s to: %s\n", str, sidtypes[socket_pointer->sid2.type], sidtypes[t]);
+              socket_pointer->sid2.type = t;
+              write_config_command(SET_CONFIG, socket, 0x5, socket_pointer->sid2.type, 0x0);
               continue;
             }
           }
         }
       }
+      if (fmopl_pending) enable_board_fmopl();
       continue;
     }
 
@@ -3283,23 +3804,38 @@ void config_usbsidpico(int argc, char **argv)
       char * filename = argv[param_count];
       if (filename == NULL) {
         printf("No filename supplied\n");
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
-      int len = strlen(filename);
-      const char *last_four = &filename[len-4];
+      const size_t len = strlen(filename);
+      const char *last_four = (len >= 4) ? &filename[len-4] : filename;
       if ((strcmp(last_four,  ".ini"))) {
         printf("Incorrect file extension: '%s'\n", last_four);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
       FILE *f = fopen(filename, "rb");
       if (f == NULL) {
         printf("Error reading config file: %s\n", filename);
+        cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       } else {
        fclose(f);
       }
       printf("Reading config from file %s\n", filename);
-      ini_parse(filename, import_ini, &usbsid_config);
+      ini_refused = false;
+      const int ini_error = ini_parse(filename, import_ini, &usbsid_config);
+      if (ini_error != 0) {
+        printf("Error in config file %s (line %d)\n", filename, ini_error);
+        ini_refused = true;
+      }
+      /* Check whole config before the first send, report every problem */
+      if (!fmopl_config_valid(&usbsid_config)) ini_refused = true;
+      if (ini_refused) {
+        printf("Import refused, nothing sent to the board\n");
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
       print_config();
       printf("Writing config to USBSID-Pico\n");
       write_config(&usbsid_config);
@@ -3316,8 +3852,8 @@ void config_usbsidpico(int argc, char **argv)
       if (filename == NULL || filename == 0x0) {
         filename = "USBSID-Pico-cfg.ini";
       }
-      int len = strlen(filename);
-      const char *last_four = &filename[len-4];
+      const size_t len = strlen(filename);
+      const char *last_four = (len >= 4) ? &filename[len-4] : filename;
       if ((strcmp(last_four,  ".ini"))) {
         printf("Incorrect file extension: '%s', using default filename\n", last_four);
         filename = "USBSID-Pico-cfg.ini";
@@ -3381,6 +3917,7 @@ void config_usbsidpico(int argc, char **argv)
       write_command(BOOTLOADER);
       goto exit;
     }
+    check_unhandled(full_argc, argv, argv[param_count]);
   }
   flush_pending_save();
 exit:;
@@ -3403,13 +3940,14 @@ int main(int argc, char **argv)
   const char *board = NULL;
   if (take_board_arg(&argc, argv, &board) < 0) {
     fprintf(stderr, "-b/--board requires a value: -b=ID or --board=SERIAL\n");
-    return -1;
+    return CFG_EXIT_USAGE;
   }
 
   /* USBSID-Pico */
   if (argc <= 1) {
     printf("Please supply atleast 1 option\n");
     print_help(NULL);
+    cfg_fail(CFG_EXIT_USAGE);
     goto exit;
   }
   if (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help") || !strcmp(argv[1], "-") || !strcmp(argv[1], "--")) {
@@ -3419,26 +3957,29 @@ int main(int argc, char **argv)
   /* SIDKICK-pico */
   if (!strcmp(argv[1], "-skpico") && (argc <= 2 || !strcmp(argv[2], "-h") || !strcmp(argv[2], "--help") || !strcmp(argv[2], "-") || !strcmp(argv[2], "--"))) {
     print_help_skpico();
+    if (argc <= 2) cfg_fail(CFG_EXIT_USAGE);
     goto exit;
   }
+  /* Clone options that send nothing (--clone-keys, dry runs) run without a board */
+  if (cfg_clone_offline(argc, argv, &cfg_exit_code)) goto exit;
 
   /* USBSID-Pico */
   fprintf(stdout, "Detecting USBSID-Pico boards\n");
 
   if (!strcmp(argv[1], "-lb") || !strcmp(argv[1], "--list-boards")) {
-    usbsid_enumerate_boards(true, NULL);
+    if (usbsid_enumerate_boards(true, NULL) != 0) cfg_fail(CFG_EXIT_FAIL);
     goto exit;
   }
 
   /* First board without -b, else the requested index or serial */
   if (usbsid_enumerate_boards(false, board) != 0) {
-    return -1;
+    return CFG_EXIT_FAIL;
   }
 
   if (usid_dev != 0) {
     rc = usbsid_init();
     if (rc != 0) {
-        return -1;
+        return CFG_EXIT_FAIL;
     }
     char serial[USBSID_SERIAL_LEN] = {0};
     if (getserial_USBSID(us, serial, sizeof serial) > 0)
@@ -3462,4 +4003,4 @@ exit:;
   return cfg_exit_code;
 };
 
-#pragma diagnostic pop
+#pragma GCC diagnostic pop
