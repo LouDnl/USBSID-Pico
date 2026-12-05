@@ -1951,8 +1951,8 @@ void print_help_skpico(void)
          clock_speed[0], clock_speed[1], clock_speed[2]);
   printf("  -dd       --digidetect        : Change digidetect to on or off\n");
   printf("--[NOT CONFIGURABLE]------------------------------------------------------------------------------------------------\n");
-  printf("  SID panning ~ keeps the value stored on the chip\n");
-  printf("  SID balance ~ keeps the value stored on the chip\n");
+  printf("  SID panning ~ keeps the value stored on this chip\n");
+  printf("  SID balance ~ keeps the value stored on this chip\n");
   printf("--[EXIT CODES]------------------------------------------------------------------------------------------------------\n");
   printf("  0 done or help, 1 board or transport failure, 2 usage error or refused\n");
   printf("--------------------------------------------------------------------------------------------------------------------\n");
