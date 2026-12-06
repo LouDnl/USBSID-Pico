@@ -213,6 +213,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - answer TRY_SET_FM_OPL in protocol order: OK for a state change that is none, ERROR when enabling without an FM OPL socket, BUSY until quiescent, then reset the chip on enable and clear it on disable
 * Fix regex tag catching in release workflows by changing them to globs
 * Fix `get_audio_switch` always returning `true`
+* Fix SID clock side-set setup without clock link
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

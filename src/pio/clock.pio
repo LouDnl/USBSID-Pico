@@ -47,10 +47,11 @@ set pins, 2  side 0 ; Drive pin low,  binary 0 <--- 250 ns ;total 500 ns period
 
 %c-sdk{
   /* Program to initialise the PIO */
-  static inline void clock_program_init(PIO pio, uint sm, uint offset, uint pin, uint pin2, float clk_div) {
+  static inline void clock_program_init(PIO pio, uint sm, uint offset, uint pin, int pin2, float clk_div) {
     pio_sm_config c = clock_program_get_default_config(offset); /* Get default configurations for the PIO state machine */
     sm_config_set_set_pins(&c, pin, 1);                         /* Set the state machine configurations on the given pin */
-    if (pin2 >= 0) sm_config_set_sideset_pin_base(&c, pin2);
+    /* Mirror on pin2, else reuse clock pin: unset side-set base drives GPIO0 */
+    sm_config_set_sideset_pin_base(&c, ((pin2 >= 0) ? (uint)pin2 : pin));
     sm_config_set_clkdiv(&c, clk_div);                          /* Set the state machine clock divider */
     pio_gpio_init(pio, pin);                                    /* Setup the function select for a GPIO pin to use output from the given PIO instance */
     pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, true);      /* Use a state machine to set the pin direction for one pins for the PIO instance */
