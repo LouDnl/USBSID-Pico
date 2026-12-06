@@ -215,6 +215,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Fix `get_audio_switch` always returning `true`
 * Fix SID clock side-set setup without clock link
 * Remove clone chip feature bit from US_FEATURES
+* Check firmware version before clone chip commands in cfg_usbsid
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

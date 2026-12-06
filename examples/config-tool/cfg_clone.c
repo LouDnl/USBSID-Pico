@@ -660,13 +660,13 @@ static int ctx_gate(CloneCtx *c, int ack)
 
 /**
  * @brief: Open a get or set: without a board the chip comes from --clone-chip,
- * with a board its feature bit, CLONE_CAPS and socket config are read.
+ * with a board firmware version, CLONE_CAPS and socket config are read.
  *
  * @return: CFG_CLONE_EXIT_OK or the exit code, text is printed
  */
 static int ctx_open(CloneCtx *c, const char *opt, USBSIDitf us, int socket, int sid, int given, int dry_run)
 {
-  int feat;
+  int fw;
   memset(c, 0, sizeof *c);
   c->opt = opt;
   c->us = us;
@@ -699,12 +699,8 @@ static int ctx_open(CloneCtx *c, const char *opt, USBSIDitf us, int socket, int 
     }
     return CFG_CLONE_EXIT_OK;
   }
-  feat = getfeatures_USBSID(us);
-  if (feat < 0) {
-    printf("Clone command failed: %s\n", CFG_CLONE_TRANSPORT_TEXT);
-    return CFG_CLONE_EXIT_FAIL;
-  }
-  if (!(feat & USBSID_FEATURE_CLONE)) {
+  fw = getfirmwareversionint_USBSID(us);
+  if (fw < USBSID_FW_VERSION_CLONE) {
     printf("Clone command failed: %s\n", CFG_CLONE_TRANSPORT_TEXT);
     return CFG_CLONE_EXIT_FAIL;
   }
