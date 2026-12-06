@@ -29,7 +29,8 @@ Requirements:
 Socket numbers and SID numbers are 1 based. `S` is the socket (`1` or `2`), `N` is a SID in that socket (`1` or `2`).
 
 == Test status
-Only reading is tested on hardware. Changing settings (SID type changes, setting writes, sync and the chip flash saves) is not tested on hardware. Use these functions with care and verify each result.
+Only reading is tested on hardware. Changing settings (SID type changes, setting writes, sync and the chip flash saves) is not tested on hardware. Use these functions with care and verify each result. +
+SID type changes and sync on a TESID R2 are tested on hardware (PCB revision v1.0).
 
 == Warnings
 
@@ -82,6 +83,7 @@ Do not change chip settings while a tune plays. Stop all players and other tools
 |PDsid |1 |`6581`, `8580` |No save available |None
 |SIDEmu |1 |`6581`, `8580` with model variants |After `--clone-sync` |Oscillators, EXT IN, filter, LEDs, speech, pot smoothing
 |BackSID |1 |`6581`, `8580` |Yes, at once |None
+|TESID |1 |`6581`, `8580` |No |None
 |===
 
 `8580` DigiBoost is available on the SIDKick-pico only.
@@ -89,7 +91,7 @@ Do not change chip settings while a tune plays. Stop all players and other tools
 == Sockets and wiring
 
 === One or two SIDs per socket
-A socket holds one chip. SIDKick-pico, FPGASID and ARM2SID can provide two SIDs in one socket. ARMSID, PDsid, SIDEmu and BackSID provide one SID.
+A socket holds one chip. SIDKick-pico, FPGASID and ARM2SID can provide two SIDs in one socket. ARMSID, PDsid, SIDEmu, BackSID and TESID provide one SID.
 
 Two SIDs in one socket need:
 
@@ -133,6 +135,15 @@ cfg_usbsid -auto
 * PDsid, ARMSID, ARM2SID, SIDEmu and SID 1 of a SIDKick-pico report their own SID type.
 * FPGASID, BackSID and SID 2 of a SIDKick-pico are typed with a waveform test.
 
+TESID R2 is never detected. Set its chip type by hand, for example TESID in socket 2 as `8580`:
+
+[source,bash]
+----
+cfg_usbsid -w -sock 2 -en 1 -chip 10 -sid1 2 -a -s
+----
+
+A full auto detection (`cfg_usbsid -auto`, and socket change detection at boot on PCB revision v1.5) finds no chip in a TESID socket and sets it to `Unknown` and off. Set the chip type again after such a run. The detection before a preset apply (`Preset auto detect`) reads clone SID types only and keeps a TESID socket as configured.
+
 == Commandline tool
 
 === Commands
@@ -150,7 +161,7 @@ cfg_usbsid -auto
 |`--clone-chip NAME` |Chip name for the keys. Together with `--clone-dry-run`, get and set need no board.
 |===
 
-Chip names: `pdsid`, `armsid`, `arm2sid`, `skpico`, `sidemu`, `fpgasid`, `backsid`. +
+Chip names: `pdsid`, `armsid`, `arm2sid`, `skpico`, `sidemu`, `fpgasid`, `backsid`. TESID has no setting keys and no chip name. +
 `cfg_usbsid -h clone` prints the built in help.
 
 === Read capabilities and settings
@@ -180,7 +191,7 @@ cfg_usbsid --clone-set-type 1 1 6581 r4
 * `TYPE` is `6581`, `8580` or `fmopl` (or `3`, `2`, `4`).
 * `VARIANT` is `0` (chip default) to `7`, or a name: `digiboost`, `r2`, `r3`, `r4`, `r4ar`, `r5`, `custom1`, `custom2`, `custom3`.
 
-The board probes a chip, reads its running type, changes it and reads it back. On a readback mismatch it restores the previous chip state. Only a successful change updates the SID type in board configuration. Chip type, socket enable and dualsid never change. Do not set clone SID types with `-w`.
+The board probes a chip, reads its running type, changes it and reads it back. On a readback mismatch it restores the previous chip state. A blind chip skips probe and readback, see Blind chips. Only a successful change updates the SID type in board configuration. Chip type, socket enable and dualsid never change. Do not set clone SID types with `-w`.
 
 === Change settings
 
@@ -264,7 +275,7 @@ A failing clone option ends the run, later options are not executed. A `--clone-
 The board is busy while a configuration awaits confirmation, during a detection or another heavy bus operation, after a SID test until `-stoptests`, while SIDs are in reset or paused, and while an onboard player or emulator runs.
 
 == USBSID-Configtool
-The https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] shows chip type and dualsid setting per socket on its `SOCKETS` screen. Builds with the clone chip screens add one entry per chip: `FPGASID`, `ARMSID`, `ARM2SID`, `PDSID`, `SKPICO`, `BACKSID` and `SIDEMU`.
+The https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] shows chip type and dualsid setting per socket on its `SOCKETS` screen. Builds with the clone chip screens add one entry per chip: `FPGASID`, `ARMSID`, `ARM2SID`, `PDSID`, `SKPICO`, `BACKSID`, `SIDEMU` and `TESID`.
 
 [cols="2,5",options="header"]
 |===
@@ -278,7 +289,7 @@ The https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] shows chip ty
 |`REVERT` |Drop changes that are not applied.
 |===
 
-The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID` screen adds `DIAGNOSTICS` and `STORED SLOTS` (read only). The `SKPICO` screen shows settings and warnings that match a chip's firmware.
+The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID` screen adds `DIAGNOSTICS` and `STORED SLOTS` (read only). The `SKPICO` screen shows settings and warnings that match a chip's firmware. The `TESID` screen has the SID type row, `SYNC CHIPS TO BOARD` and `REFRESH` only, and notes that a type change is not verified.
 
 == Saved and lost at power off
 
@@ -291,16 +302,17 @@ The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID`
 |FPGASID |All changes |Nothing
 |PDsid |Type change, treated as not stored |The chip has no save command
 |BackSID |- |The chip stores its type at once, board configuration is saved with it
+|TESID |Type change |Nothing. The board sends its SID type at boot
 |===
 
 For the board configuration:
 
 * `--clone-set-type` changes the SID type in board memory. On a BackSID it also saves.
-* `--clone-sync` saves board configuration for each chip in the table, including ones that store nothing. After a power cycle such a chip runs its own stored setting.
+* `--clone-sync` saves board configuration for each chip in the table, including ones that store nothing. After a power cycle such a chip runs its own stored setting. A TESID gets the saved board SID type at boot.
 * With socket change detection on (PCB revision v1.5), the board applies a clone SID type found at boot without confirmation.
 * Without it, run `cfg_usbsid -auto` to bring board configuration in line with the chips.
 
-The type change output prints `volatile until --clone-sync` for SIDKick-pico and SIDEmu. For ARMSID, ARM2SID, FPGASID and PDsid it prints `reverts on power cycle`: sync does not store the setting in these chips.
+The type change output prints `volatile until --clone-sync` for SIDKick-pico and SIDEmu. For ARMSID, ARM2SID, FPGASID, PDsid and TESID it prints `reverts on power cycle`: sync does not store the setting in these chips.
 
 == SIDKick-pico
 The SIDKick-pico has two firmware lines: regular (C64) and Ultimate64. The `fw-version` key of an Ultimate64 firmware shows a `U` before `DAC64` or `PWM64`, for example `/UDAC64` or `/UPWM64`. All keys use configuration profile 0 of the chip. The board writes that whole profile with each setting change.
@@ -683,6 +695,23 @@ One SID per socket, `N` is `1`. No extra wiring.
 ----
 cfg_usbsid --clone-get 1 1 all
 cfg_usbsid --clone-set-type 1 1 6581
+----
+
+== Blind chips (TESID)
+A blind chip cannot be probed or read back. TESID R2 is such a chip: it is write-only and never drives the bus. One SID per socket, `N` is `1`. No extra wiring.
+
+* SID types: `6581` and `8580`, no variants.
+* The SID type comes from board configuration. The board sends it at boot and on each configuration apply. At power-up the chip runs as `8580` until the board sends its type.
+* A type change skips probe and readback and is reported as unverified.
+* `--clone-caps` prints a `Readback` line: `none, type changes are not verified, sent from board config at boot`.
+* `--clone-get` and `--clone-set` are refused with `the chip in this socket has no bus configuration`.
+* Nothing is stored in the chip. `--clone-sync` sends the type and saves board configuration.
+
+[source,bash]
+----
+cfg_usbsid --clone-caps 2 1
+cfg_usbsid --clone-set-type 2 1 6581
+cfg_usbsid --clone-sync 2
 ----
 
 == Known limitations

@@ -227,6 +227,10 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - `cfg_usbsid` refuses `--clone-get` and `--clone-set` on a clone chip without a bus config with its own reason
   - list the `-chip` help from the chip type table
 * Fix off-by-one in READ_CLONECHIP chip type check
+* Document TESID and blind clone chips in the clone chip manual
+  - add TESID to the chip lists, the overview and the power off table
+  - describe manual chip type setup and what auto detection does to a TESID socket
+  - add a section on blind chips: board config as source, unverified type changes, refused get and set
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers
