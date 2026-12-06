@@ -80,6 +80,9 @@ typedef enum CloneKeyAccess {
   CLONE_ACC_FS_DIAG,     /* FPGASID diag registers from reg, shift bytes, mask 1 = little endian */
   CLONE_ACC_BS_TYPE,     /* BackSID filter read (index $03), through CLONE_SET_SIDTYPE */
   CLONE_ACC_BS_INFO,     /* BackSID read only index reg ($40 $41 $42 version, $45 hardware) */
+  CLONE_ACC_TE_TYPE,     /* TESID type, through CLONE_SET_SIDTYPE, write only */
+  CLONE_ACC_TE_FILTER,   /* TESID $1c = $e0 | mode, write only */
+  CLONE_ACC_TE_WAVE,     /* TESID alternate waveform bit (mask) of $1d after 'T' 'Q', write only */
 } CloneKeyAccess;
 
 /* Key flags */
@@ -149,6 +152,7 @@ static const char * const names_fs_voices[] = {
 static const char * const names_fs_leds[] = { "on", "only-voice", "only-heart", "off" };
 static const char * const names_fs_output[] = { "two", "one" };
 static const char * const names_bs_filter[] = { "6581", "mixed", "8580" };
+static const char * const names_te_filter[] = { "normal", "cb" };
 static const char * const names_se_model[] = {
   "r2", "r3", "r4", "r4ar", "r5", "custom1", "custom2", "custom3"
 };
@@ -320,6 +324,21 @@ static const CloneKey cfg_clone_key_table[] = {
     CLONE_ACC_BS_INFO, 0x40, 0, 0, CLONE_KEYF_V1 | CLONE_KEYF_RO },
   { CHIP_BACKSID, "hw-rev", CLONE_KEY_HEX, "Hardware revision", 0, 0xFF, NULL,
     CLONE_ACC_BS_INFO, 0x45, 0, 0, CLONE_KEYF_V1 | CLONE_KEYF_RO },
+
+  /* TESID, one SID, write only, settings are lost at power off.
+   * The alt- keys go in one write, a set sends the ones not given as off */
+  { CHIP_TESID, "type", CLONE_KEY_ENUM, "SID type (set through CLONE_SET_SIDTYPE)", 0, 1,
+    names_type, CLONE_ACC_TE_TYPE, 0, 0, 0, CLONE_KEYF_V1 | CLONE_KEYF_TYPE | CLONE_KEYF_WRITEONLY },
+  { CHIP_TESID, "filter", CLONE_KEY_ENUM, "Filter mode, cb is circuit-bent", 0, 1,
+    names_te_filter, CLONE_ACC_TE_FILTER, 0, 0x01, 0, CLONE_KEYF_V1 | CLONE_KEYF_WRITEONLY },
+  { CHIP_TESID, "alt-triangle", CLONE_KEY_FLAG, "NES-style triangle", 0, 1,
+    names_onoff, CLONE_ACC_TE_WAVE, 0, 0x01, 0, CLONE_KEYF_V1 | CLONE_KEYF_WRITEONLY },
+  { CHIP_TESID, "alt-saw", CLONE_KEY_FLAG, "Sine instead of saw", 0, 1,
+    names_onoff, CLONE_ACC_TE_WAVE, 0, 0x02, 0, CLONE_KEYF_V1 | CLONE_KEYF_WRITEONLY },
+  { CHIP_TESID, "alt-pulse", CLONE_KEY_FLAG, "Big square swarm instead of pulse, pulse width sets its width", 0, 1,
+    names_onoff, CLONE_ACC_TE_WAVE, 0, 0x04, 0, CLONE_KEYF_V1 | CLONE_KEYF_WRITEONLY },
+  { CHIP_TESID, "alt-noise", CLONE_KEY_FLAG, "NES-style 15 bit noise", 0, 1,
+    names_onoff, CLONE_ACC_TE_WAVE, 0, 0x08, 0, CLONE_KEYF_V1 | CLONE_KEYF_WRITEONLY },
 };
 
 #define CFG_CLONE_KEY_COUNT (sizeof(cfg_clone_key_table) / sizeof(cfg_clone_key_table[0]))
