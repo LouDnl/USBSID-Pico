@@ -241,6 +241,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - leave config mode on exit write, 5 s idle, SID reset and USB reset
   - add reply type M to write_back_data
 * Document `USBSID-Player`, `RetroDebugger` & `SidplayFp in software manual
+* Add warning about `--mirror` command to `USBSID-Player manual` 
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

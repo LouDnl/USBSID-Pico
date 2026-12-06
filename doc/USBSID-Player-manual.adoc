@@ -209,7 +209,7 @@ Tune can use FM/OPL chip (SFX Sound Expander / FM YAM compatible) beside its SID
 | `-lb`, `--list-boards` | List serial number of every attached board and exit
 | `-b SPEC`, `--boards SPEC` | Open these boards for `usbsid` output, in this order. `SPEC` is comma separated list of serial numbers, for example `AB12,CD34`. SIDs of tune are spread across SIDs of every opened board, first listed board first. Without `-b` one board is used, first in USB bus/port order
 | `-f` | Force playback into socket two, see below
-| `--mirror` | Play tune on both sockets of one board, `usbsid` output only, see <<mirror>>
+| `--mirror` | Play tune on both sockets of one board, `usbsid` output only, write heavy tunes play at varying, likely slow speed, see <<mirror>>
 | `-fa XX` | Move all SIDs to start at physical base address `$XX` (hex), takes precedence over `-f`
 | `-ss SPEC`, `--select-sids SPEC` | Play only listed SIDs of tune, `usbsid` output only, see below
 | `-rr` | Read SID registers back from chip instead of mirror
@@ -223,6 +223,8 @@ With SIDs in socket two, `-f` rotates SIDs of board 1 by number of SIDs in socke
 [[mirror]]
 ===== Mirroring sockets
 `--mirror` plays tune on both sockets of one board: tune SID n plays on SID n of socket one and on SID n of socket two. With `-f` socket two is source and socket one receives copy. Every mirrored write is sent twice, which doubles SID write load on USB link and board. Time taken by copy comes off following delays. FM/OPL writes are not mirrored. Key `x` is not available while mirroring is on.
+
+IMPORTANT: With write heavy tunes such as HBFS and justinblue, play speed varies under `--mirror` and is likely slow, clicks and ticks can be heard too. Play such tunes without `--mirror`.
 
 Number of SIDs tune uses decides which boards can mirror it:
 
