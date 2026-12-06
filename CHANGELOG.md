@@ -23,9 +23,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - print an NSD stats line once per second in debug builds
 * Fix a parallel build race on the PIO headers
   - generate the PIO headers of each firmware target into its own `pio/<target>/` build directory, targets no longer rewrite a shared header while another one compiles
-* Add clone chip SID type commands and the `US_FEATURE_CLONE` feature bit
+* Add clone chip SID type commands
   - add config commands `CLONE_SET_SIDTYPE` (0x5C), `CLONE_SYNC` (0x5D) and `CLONE_CAPS` (0x5E) with their `CloneStatus`, `ClonePersist` and `CloneCapsFlags` values in `usbsid_protocol.h`, socket and SID numbers are 1 based on the wire
-  - set US_FEATURES bit 0x02 in every build
   - support SIDKick-pico, ARMSID, ARM2SID, FPGASID, PDsid, BackSID and SIDEmu
   - change a SID type on a configured and probed clone chip only, verify its chip readback and update board config afterwards
   - push board SID types to clone chips with `CLONE_SYNC`, run a chip save for chips with an explicit save and save the board config
