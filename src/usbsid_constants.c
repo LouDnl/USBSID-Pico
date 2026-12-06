@@ -93,6 +93,7 @@ static const char __in_flash("us_statics") *chiptypes[] = {
   [CHIP_PDSID]    = "PDSID",
   [CHIP_BACKSID]  = "BackSID",
   [CHIP_SIDEMU]   = "SIDEmu",
+  [CHIP_TESID]    = "TESID",
 };
 
 /**

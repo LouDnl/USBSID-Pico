@@ -38,6 +38,7 @@
 #include <clone_pdsid.h>
 #include <clone_sidemu.h>
 #include <clone_skpico.h>
+#include <clone_tesid.h>
 
 
 /* Number of sockets this layer handles */
@@ -67,7 +68,8 @@ _Static_assert(USBSID_CLONE_REPLY_LEN == 4, "clone reply is 4 bytes");
   X(CHIP_FPGASID, clone_ops_fpgasid) \
   X(CHIP_PDSID,   clone_ops_pdsid)   \
   X(CHIP_BACKSID, clone_ops_backsid) \
-  X(CHIP_SIDEMU,  clone_ops_sidemu)
+  X(CHIP_SIDEMU,  clone_ops_sidemu)  \
+  X(CHIP_TESID,   clone_ops_tesid)
 
 #define CLONE_OPS_CHECK(id, ops)                                     \
   _Static_assert(((id) != CHIP_REAL) && ((id) != CHIP_UNKNOWN)       \

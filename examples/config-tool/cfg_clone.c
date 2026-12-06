@@ -50,7 +50,8 @@ static const char * const status_texts[] = {
 
 static const char * const chip_names[] = {
   "MOS", "Unknown", "SKPico", "ARMSID", "ARM2SID",
-  "FPGASID", "RedipSID", "PDSID", "BackSID", "SIDEmu"
+  "FPGASID", "RedipSID", "PDSID", "BackSID", "SIDEmu",
+  "TESID"
 };
 
 static const char * const persist_texts[] = {

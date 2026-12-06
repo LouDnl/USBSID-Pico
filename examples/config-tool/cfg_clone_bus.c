@@ -477,6 +477,7 @@ CloneGateReason cfg_clone_gate(const CloneGateInput *in)
   if (in->caps_chip == CHIP_REAL) return CLONE_GATE_REAL;
   if (in->caps_chip == CHIP_UNKNOWN) return CLONE_GATE_UNKNOWN;
   if (in->caps_chip == CHIP_REDIPSID) return CLONE_GATE_REDIPSID;
+  if (!cfg_clone_chip_has_bus(in->caps_chip)) return CLONE_GATE_NO_BUS;
   if (!(in->caps_flags & CLONE_CAPF_SID_OK)) return CLONE_GATE_NO_SID_OK;
   if (in->caps_chip != in->key_chip) return CLONE_GATE_CHIP_MISMATCH;
   if (in->ack == CLONE_ACK_PENDING) return CLONE_GATE_ACK_PENDING;
@@ -507,6 +508,7 @@ const char * cfg_clone_gate_text(CloneGateReason reason)
     "the socket is disabled",                                        /* SOCKET_DISABLED */
     "the SID number is not 1 or 2",                                  /* BAD_SID */
     "the socket is not in dual SID mode",                            /* NO_DUALSID */
+    "the chip in this socket has no bus configuration",              /* NO_BUS */
   };
   if ((unsigned)reason >= ARRAY_LEN(texts)) return "unknown refusal";
   return texts[reason];

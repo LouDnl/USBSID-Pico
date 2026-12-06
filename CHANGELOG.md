@@ -221,6 +221,11 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - send the board config SID types to blind chips at boot and on config apply
   - silent detection keeps the SID types of blind chips
   - `cfg_usbsid --clone-caps` shows when a chip has no readback
+* Add TESID chip type (10) and clone module
+  - set SID type 6581 or 8580, volatile, TESID powers up as 8580
+  - TESID R2 is write-only and blind, R3 adds readback
+  - `cfg_usbsid` refuses `--clone-get` and `--clone-set` on a clone chip without a bus config with its own reason
+  - list the `-chip` help from the chip type table
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

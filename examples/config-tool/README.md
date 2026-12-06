@@ -210,6 +210,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
   -chip N,  --chiptype N        : Set the socket chiptype to:
                                   0: MOS, 1: Unknown, 2: SKPico, 3: ARMSID, 4: ARM2SID
                                   5: FPGASID, 6: RedipSID, 7: PDSID, 8: BackSID, 9: SIDEmu
+                                  10: TESID
   -sid1 N,  --sid1type N        : Set the 1st SID type for this socket to:
   -sid2 N,  --sid2type N        : Set the 2nd SID type for this socket to:
                                   0: Unknown, 1: N/A, 2: 8580, 3: 6581, 4: FMOpl
