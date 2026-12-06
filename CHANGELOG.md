@@ -216,6 +216,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Fix SID clock side-set setup without clock link
 * Remove clone chip feature bit from US_FEATURES
 * Check firmware version before clone chip commands in cfg_usbsid
+* Fix off-by-one in READ_CLONECHIP chip type check
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

@@ -1866,7 +1866,7 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       break;
     case READ_CLONECHIP: /* Read configuration / data from clone Chips */
       usCFG("READ_CLONECHIP: $%02x @ $%02x\n", buffer[1], buffer[2]);
-      if ((buffer[1]&0x0f) > CHIP_COUNT) break;
+      if ((buffer[1]&0x0f) >= CHIP_COUNT) break;
       memset(write_buffer_p, 0, MAX_BUFFER_SIZE);
       if (!read_chip_configuration(buffer[2], buffer[1], write_buffer_p)) {
         usNFO("READ ERROR!\n");
