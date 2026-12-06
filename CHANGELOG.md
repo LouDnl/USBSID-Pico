@@ -242,6 +242,11 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - add reply type M to write_back_data
 * Document `USBSID-Player`, `RetroDebugger` & `SidplayFp in software manual
 * Add warning about `--mirror` command to `USBSID-Player manual` 
+* Add TESID settings to `cfg_usbsid`
+  - add chip name `tesid` and keys `filter` (`normal`, `cb`) and `alt-triangle`, `alt-saw`, `alt-pulse`, `alt-noise` (`off`, `on`)
+  - write only and lost at power off, a set reports them as unverified and `--clone-get` refuses them
+  - send the four `alt-` keys in one write, keys not given are sent as off
+  - document the keys in the clone chip manual
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers
