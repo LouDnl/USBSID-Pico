@@ -1057,6 +1057,9 @@ static ConfigError apply_silent_sidtypes(const DetectionResult *det)
     const SocketDetection *d = &det->socket[s];
     uint8_t chip = sock->chiptype;
     if ((chip >= CHIP_COUNT) || (chip == CHIP_REAL) || (chip == CHIP_UNKNOWN)) continue;
+    /* A blind clone is never detected, it keeps its configured types */
+    const CloneOps *ops = clone_ops_for((ChipType)chip);
+    if ((ops != NULL) && ops->caps.blind) continue;
     if (d->chiptype != chip) {
       usWRN("Socket %d: detected %s, config holds %s, run auto detection to update\n",
         (s + 1), chip_type_name((ChipType)d->chiptype), chip_type_name((ChipType)chip));

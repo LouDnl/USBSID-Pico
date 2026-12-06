@@ -119,6 +119,7 @@ typedef struct CloneCaps
   ClonePersist persist;                 /* Persistence of a type change */
   bool         fm_per_sid;              /* FMOpl is selected per SID index */
   bool         fm_unverifiable;         /* FMOpl change has no readback */
+  bool         blind;                   /* No probe and no readback, board config is the source */
 } CloneCaps;
 
 /**
@@ -136,6 +137,10 @@ typedef struct CloneCaps
  *
  * Functions run on core 0 inside bus_heavy_op_begin()/_end(), enter and
  * leave the chip config mode themselves and include all required waits.
+ *
+ * A blind module (caps.blind) cannot be probed or read back: the gate
+ * skips probe and readback and reports the change as unverified, and
+ * clone_push_blind_types() sends its board config SID types at boot.
  *
  * read_type returns SID_UNKNOWN for a failed or invalid read and SID_NA
  * when the chip answered and its SID holds no SID type. SID_NA requires
@@ -189,6 +194,7 @@ CloneStatus     clone_ops_raw_write(uint8_t socket, uint8_t sid_idx, uint8_t off
 CloneStatus     clone_request_sidtype(uint8_t socket, uint8_t sid_in_socket, SIDType type, uint8_t variant, CloneResult *out);
 CloneStatus     clone_sync_socket(uint8_t socket, CloneResult out[CLONE_MAX_SIDS]);
 CloneStatus     clone_guard_before_save(void);
+void            clone_push_blind_types(void);
 CloneStatus     clone_get_caps(uint8_t socket, uint8_t sid_idx, uint8_t reply[USBSID_CLONE_CAPS_LEN]);
 bool            clone_saved_types(uint8_t chiptype[CLONE_MAX_SOCKETS], uint8_t type[CLONE_MAX_SOCKETS][CLONE_MAX_SIDS]);
 void            clone_skpico_line_store(uint8_t chip_base, bool is_u64);

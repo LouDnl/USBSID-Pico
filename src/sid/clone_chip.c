@@ -793,6 +793,19 @@ static void clone_runtime_sidtype(uint8_t socket, uint8_t sid_idx, uint8_t old_t
 static CloneStatus clone_apply_bus(uint8_t socket, uint8_t sid_idx, const CloneTarget *t,
   SIDType type, uint8_t variant, bool skip_equal, CloneResult *res, bool *verified)
 {
+  /* A blind chip cannot be probed or read back, trust board config */
+  if (t->ops->caps.blind) {
+    CloneStatus st = clone_ops_set_type(socket, sid_idx, type, variant);
+    if (st != CLONE_OK) {
+      usERR("Clone %s SID %u type set failed: %d\n", t->ops->name, sid_idx, (int)st);
+      return st;
+    }
+    usWRN("Clone %s SID %u type %u set without probe and readback\n", t->ops->name, sid_idx, (unsigned)type);
+    res->variant = variant;
+    *verified = false;
+    return CLONE_OK;
+  }
+
   /* Re-probe chip at the socket's first SID */
   ChipType probe = detect_chiptype_at(t->chip_base);
   if (probe != t->chiptype) {
@@ -977,7 +990,8 @@ static CloneStatus clone_apply_one(uint8_t socket, uint8_t sid_idx, SIDType type
  *  3. Check type, SID index and variant against the capabilities. Refuse
  *     FMOpl on a SIDKick-pico with cached Ultimate64 firmware. For
  *     CLONE_PERSIST_AUTO chips refuse when the board save would be refused.
- *  4. Re-probe chip at the socket's first SID address.
+ *  4. Re-probe chip at the socket's first SID address. A blind module
+ *     skips 4 to 6: set_type only, reported as unverified.
  *  5. Remember running chip type, then call the module type set.
  *     A failed readback refuses. SID_NA (chip answered, SID holds no
  *     SID type) passes only for a module with restore.
@@ -1141,6 +1155,32 @@ CloneStatus clone_sync_socket(uint8_t socket, CloneResult out[CLONE_MAX_SIDS])
 
   if (out != NULL) { out[0] = res[0]; out[1] = res[1]; }
   return first;
+}
+
+/**
+ * @brief Send board config SID types to blind clone chips
+ * @note A blind chip cannot be probed or read back and loses its type
+ *       at power off, board config is its only source. Runs at boot and
+ *       on config apply, no gate, no snapshot and no save.
+ */
+void clone_push_blind_types(void)
+{
+  for (uint8_t s = 0; s < CLONE_SOCKETS; s++) {
+    Socket *sock = clone_socket(s);
+    const CloneOps *ops = clone_ops_for((ChipType)sock->chiptype);
+    if (!sock->enabled || (ops == NULL) || !ops->caps.blind) continue;
+    for (uint8_t i = 0; i < CLONE_MAX_SIDS; i++) {
+      if ((i > 0) && !sock->dualsid) continue;
+      if (!(ops->caps.sid_mask & CLONE_SID_BIT(i))) continue;
+      SIDType type = (SIDType)clone_slot(sock, i)->type;
+      if (!clone_type_settable(type)) continue;
+      CloneStatus st = clone_ops_set_type(s, i, type, CLONE_VARIANT_DEFAULT);
+      if (st != CLONE_OK) {
+        usERR("Clone %s socket %u SID %u: type %u not pushed: %d\n", ops->name, s, i, (unsigned)type, (int)st);
+      }
+    }
+  }
+  return;
 }
 
 /**
