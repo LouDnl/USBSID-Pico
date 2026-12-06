@@ -226,6 +226,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - TESID R2 is write-only and blind, R3 adds readback
   - `cfg_usbsid` refuses `--clone-get` and `--clone-set` on a clone chip without a bus config with its own reason
   - list the `-chip` help from the chip type table
+* Fix off-by-one in READ_CLONECHIP chip type check
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers
