@@ -420,7 +420,7 @@ extern const char    *pcb_version;
  *   76543210
  * 0b00000000 = default at source, compilation defines what is and is not enabled
  * 0 = Pico type: 0 Pico1, 1 Pico2
- * 1 = Clone chip commands (CLONE_SET_SIDTYPE, CLONE_SYNC, CLONE_CAPS): 0 No, 1 Yes
+ * 1 = Unused
  * 2 = RGB LED onboard: 0 No, 1 Yes
  * 3 = PIO Uart: 0 No, 1 Yes
  * 4 = Wifi & Bluetooth onboard: 0 No, 1 Yes
@@ -434,7 +434,7 @@ static const uint8_t us_features = (
 #if defined(PICO_RP2350)
   | (1 << 0)
 #endif
-  | (1 << 1) /* Clone chip commands, built into every variant */
+  /* 1 Unused */
 #if defined(USE_RGB)
   | (1 << 2)
 #endif
@@ -457,7 +457,6 @@ static const uint8_t us_features = (
 
 /* Const feature variables */
 static const bool is_rp2350     = (us_features & US_FEATURE_RP2350);    /* 0 0b00000001 */
-static const bool has_clone     = (us_features & US_FEATURE_CLONE);     /* 1 0b00000010 */
 static const bool has_rgb_vu    = (us_features & US_FEATURE_RGBVU);     /* 2 0b00000100 */
 static const bool has_pio_uart  = (us_features & US_FEATURE_PIOUART);   /* 3 0b00001000 */
 static const bool has_net       = (us_features & US_FEATURE_NET);       /* 4 0b00010000 */

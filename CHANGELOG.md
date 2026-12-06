@@ -214,6 +214,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Fix regex tag catching in release workflows by changing them to globs
 * Fix `get_audio_switch` always returning `true`
 * Fix SID clock side-set setup without clock link
+* Remove clone chip feature bit from US_FEATURES
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers
