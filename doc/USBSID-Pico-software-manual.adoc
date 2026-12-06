@@ -20,8 +20,9 @@ include::disclaimer.adoc[]
 == Supported platforms
 For configuring your board itself (not software listed below), see `USBSID-Configtool-manual` for the GUI tool, or `USBSID-Pico-firmware-manual` for its command line `cfg_usbsid` tool. +
 _In active development_ +
-*Linux:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
-*Windows:* Vice, JSidplay2, Denise, SidBerry, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
+*Linux:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USBSID-Player, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
+*Windows:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USBSID-Player, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
+*MacOS:* Vice, RetroDebugger, USBSID-Player +
 *Android:* USB Midi, WebUSB & ASID (in webbrowser) SID Play +
 *Amiga:* PlaySID library
 
@@ -88,6 +89,44 @@ usbsidberry.exe path/to/sidfile.sid
 usbsidberry.exe -midi
 # to play sidfile.sid via ASID on USBSID-Pico where `1` is the respective port of the ASID device
 usbsidberry.exe -asid 1 path/to/sidfile.sid
+----
+
+[%always]
+<<<
+
+=== USBSID-Player (usplayer)
+https://github.com/LouDnl/USBSID-Player[USBSID-Player] is a cycle exact Commodore64 emulating PSID/RSID and PRG tune player aimed at USBSID-Pico. Its command line player is called `usplayer`. +
+https://github.com/LouDnl/USBSID-Player/releases[Releases] contain archives for Linux (x86_64), MacOS (arm64 and x86_64) and Windows (x86_64), plus a web player bundle. Firmware `_em` builds embed this player too. +
+On Linux and MacOS `usplayer` needs `libusb-1.0` to run (on MacOS installed with Homebrew), on Linux also `libudev` and `libasound2`. For USB access setup see <<_drivers,Drivers>>. All options are described in https://github.com/LouDnl/USBSID-Pico/blob/master/doc/USBSID-Player-manual.adoc[USBSID-Player manual]. +
+Basic Linux and MacOS usage:
+[source,bash]
+----
+# to play sidfile.sid on USBSID-Pico
+usplayer path/to/sidfile.sid
+# to print file info only
+usplayer -i path/to/sidfile.sid
+# to start at subtune 2
+usplayer -s 2 path/to/sidfile.sid
+# to play sidfile.sid with software SID emulation, without a board
+usplayer -o audio path/to/sidfile.sid
+# to list serial numbers of attached boards
+usplayer -lb
+# to play sidfile.sid on a Network SID Device server at the given IP address
+usplayer -o nsd -nh 192.168.1.42 path/to/sidfile.sid
+# to upload sidfile.sid to the player running on your board (`_em` firmware)
+usplayer -o onboard path/to/sidfile.sid
+# to print all options
+usplayer -h
+----
+Basic Windows usage:
+[source,powershell]
+----
+# to play sidfile.sid on USBSID-Pico
+usplayer.exe path/to/sidfile.sid
+# to play sidfile.sid with software SID emulation, without a board
+usplayer.exe -o audio path/to/sidfile.sid
+# to print all options
+usplayer.exe -h
 ----
 
 [%always]
@@ -297,11 +336,58 @@ The FM OPL socket is reached with `TRY_WRITE_EX`: address `$DF40` is an FM OPL a
 ==== Audio-domain settings
 Commands that only make sense for a software SID emulator (sample rate, stereo positioning, per-channel level, fade in/out) are accepted and acknowledged but have no effect on real hardware. The audio path (mono/stereo switch, SID socket configuration) is controlled over USB/WebUSB.
 
-=== Retrodebugger
-t.b.d.
+[%always]
+<<<
+
+=== RetroDebugger
+This section covers use of USBSID-Pico with the C64 emulator of https://github.com/slajerek/RetroDebugger[RetroDebugger] on Linux, Windows and MacOS.
+
+==== Availability
+USBSID-Pico support was merged into the `devel` branch of RetroDebugger on 2026-09-28 (https://github.com/slajerek/RetroDebugger/pull/133[pull request #133]). Stable release `v1.0.0` is older and does not include it. +
+The rolling https://github.com/slajerek/RetroDebugger/releases/tag/unstable[unstable] development build of `devel` includes it, with downloads for Linux, Windows and MacOS.
+
+==== Requirements
+* Linux: `libusb-1.0` is required. When building from source, install `libusb-1.0-0-dev` to enable USBSID-Pico support
+* Windows: install a WinUSB driver as described in <<_windows_driver,Windows driver>>
+
+==== Settings
+Connect your board before starting RetroDebugger: its SID engine is only listed when a board is attached at startup. +
+Select `Settings` => `C64` => `SID` => `SID engine` => `USBSID-Pico`
+
+A `USBSID-Pico` submenu under `Settings` => `C64` => `SID` shows the number of SIDs and PCB version of a connected board, with these options:
+
+* `Read mode (no cycled writes, no digi)`
+* `Stereo audio (PCB v1.3)`
+* `Mute board on pause` (enabled by default)
+* `Ring buffer size` (default `8192`)
+* `Ring buffer diff size` (default `64`)
+
+The board cannot play faster than real time: it is muted during warp or at speeds above 100%. +
+One board is supported.
+
+[%always]
+<<<
 
 === sidplayfp
-t.b.d.
+This section covers use of USBSID-Pico with the command line SID player https://github.com/libsidplayfp/sidplayfp[sidplayfp] and its library https://github.com/libsidplayfp/libsidplayfp[libsidplayfp].
+
+==== Availability
+USBSID-Pico support is included starting with sidplayfp `v2.16.0` and libsidplayfp `v2.16.0`. +
+*Windows:* release archives named `mingw64` or `ucrt64` on the https://github.com/libsidplayfp/sidplayfp/releases[sidplayfp releases] page are built with it, `mingw32` archives are not. Some releases come without Windows archives. A WinUSB driver is required, see <<_windows_driver,Windows driver>>. +
+*Linux:* when building from source, libsidplayfp includes USBSID-Pico support if its configure script finds libusb. Add `--with-usbsid` to stop with an error when libusb is missing. Install libsidplayfp before configuring sidplayfp.
+
+==== Usage
+[source,bash]
+----
+# to play sidfile.sid on USBSID-Pico
+sidplayfp --usbsid path/to/sidfile.sid
+----
+To use USBSID-Pico by default, set its engine in your `sidplayfp.ini` configuration file:
+[source,ini]
+----
+[Emulation]
+Engine=USBSID
+----
 
 == License
 include::license-software.adoc[]
