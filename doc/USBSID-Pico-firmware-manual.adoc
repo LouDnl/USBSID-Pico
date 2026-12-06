@@ -29,7 +29,9 @@ Below are filenames used for each Pico and board type, take great care in select
 **WARNING!** Do _NOT_ use an **RGB** firmware for any of the (non black) rp2040 or (non black) rp2350 Pico boards that do not contain an RGB LED, this can break your Pico! +
 
 === Board revision
-The 1.X in each filename equals for its PCB revision as mentioned under firmware types. Don't worry if you flash a firmware for the incorrect PCB revision, this causes no harm. +
+The 1.X in each filename equals for its PCB revision as mentioned under firmware types. Don't worry if you flash a firmware for the incorrect PCB revision, this causes no harm, with one exception below. +
+**WARNING!** Do _NOT_ flash a `v1.3` or `v1.5` firmware on a `v1.0` board with an optional crystal fitted and its `OSC EN` solder pad closed, such a firmware drives its own clock signal against your crystal. +
+A `v1.0` or `v1.3` firmware does not switch on SID socket power on a `v1.5` board. +
 
 === Firmware naming
 `usbsidA-BC.uf2` examples: `usbsidpico-v1.0-rgb.uf2`, `usbsidpico2_w-v1.3.uf2` or `usbsidpico2-v1.5-rgb_em`. +
@@ -297,7 +299,7 @@ Three config sub-commands set, push and query the SID type of a verified clone c
 
 `CLONE_CAPS` flags in byte 5: `0x01` the chip supports this SID, `0x02` `FMOpl` is selected per SID, `0x04` an `FMOpl` change cannot be read back, `0x08` SID type set, `0x10` SID type readback, `0x20` chip save, `0x40` raw config read and write, `0x80` SIDKick-pico runs Ultimate64 firmware. Bytes 1 to 5 and 7 are 0 unless the status is `0`.
 
-Every firmware build reports these commands in bit 1 (`0x02`) of the `US_FEATURES` byte. A host tests this bit before sending them.
+Firmware newer than `0.9.0` implements these commands, older firmware sends no reply.
 
 `CLONE_SET_SIDTYPE` changes one SID. `CLONE_SYNC` pushes the SID types of board config to clone chips, leaves a SID alone that already reports its type, runs a chip save for chips with an explicit save and saves that board config. A failed chip save answers `6` for every SID of that socket that would answer `0`, a failed board config save answers its own status (`6` when flash does not hold the saved config). A SID that is absent keeps status `8`. `CLONE_CAPS` reads the capability table only, without bus access.
 
