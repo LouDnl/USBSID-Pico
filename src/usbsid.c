@@ -40,6 +40,7 @@
 #include <mcu.h>
 #include <sid.h>
 #include <sid_tests.h>
+#include <clone_chip.h>
 #include <midi.h>
 #include <midi_engine.h>
 #include <midi_handler.h>
@@ -1593,6 +1594,9 @@ int main()
   #if PCB_VERSION_INT >= 15
   verify_socket_config();
   #endif
+
+  /* Send SID types to clone chips without readback */
+  clone_push_blind_types();
 
 
   /* cfg.numsids is authoritatively set by detect_default_config() /

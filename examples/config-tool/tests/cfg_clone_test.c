@@ -697,6 +697,8 @@ static void test_gate(void)
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_UNKNOWN);
   g = good_gate(); g.caps_chip = CHIP_REDIPSID;
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_REDIPSID);
+  g = good_gate(); g.caps_chip = CHIP_TESID;
+  CHECK(cfg_clone_gate(&g) == CLONE_GATE_NO_BUS);
   g = good_gate(); g.caps_flags = CLONE_CAPF_SET_TYPE;
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_NO_SID_OK);
   g = good_gate(); g.caps_chip = CHIP_ARMSID;

@@ -50,7 +50,8 @@ static const char * const status_texts[] = {
 
 static const char * const chip_names[] = {
   "MOS", "Unknown", "SKPico", "ARMSID", "ARM2SID",
-  "FPGASID", "RedipSID", "PDSID", "BackSID", "SIDEmu"
+  "FPGASID", "RedipSID", "PDSID", "BackSID", "SIDEmu",
+  "TESID"
 };
 
 static const char * const persist_texts[] = {
@@ -271,6 +272,10 @@ int cfg_clone_format_caps(char *buf, size_t len, int socket, int sid, const USBS
   }
   if (!any) put(buf, len, &pos, " none");
   put(buf, len, &pos, "\n");
+  if ((caps->flags & CLONE_CAPF_SID_OK) && (caps->flags & CLONE_CAPF_SET_TYPE)
+      && !(caps->flags & CLONE_CAPF_READ_TYPE)) {
+    put(buf, len, &pos, "  Readback       : none, type changes are not verified, sent from board config at boot\n");
+  }
   return pos;
 }
 

@@ -248,6 +248,7 @@ typedef enum CloneGateReason {
   CLONE_GATE_SOCKET_DISABLED,
   CLONE_GATE_BAD_SID,        /* SID is not 1 or 2 */
   CLONE_GATE_NO_DUALSID,     /* SID 2 asked in a socket without dual SID */
+  CLONE_GATE_NO_BUS,         /* Clone chip without a bus config */
   CLONE_GATE_COUNT,
 } CloneGateReason;
 

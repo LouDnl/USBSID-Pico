@@ -110,7 +110,7 @@ const char * mono_stereo[] = { "Mono", "Stereo" };
 /* Embedded C64 MIDI apps, index matches the firmware C64App enum (usbsid_constants.h) */
 const char * c64_midiapps[] = { "Cynthcart", "SID SYNTH" };
 
-const char * chiptypes[]   = { "MOS", "Unknown", "SKPico", "ARMSID", "ARM2SID", "FPGASID", "RedipSID", "PDSID", "BackSID", "SIDEmu" };
+const char * chiptypes[]   = { "MOS", "Unknown", "SKPico", "ARMSID", "ARM2SID", "FPGASID", "RedipSID", "PDSID", "BackSID", "SIDEmu", "TESID" };
 const char * sidtypes[]    = { "Unknown", "N/A", "8580", "6581", "FMOpl" };
 
 const uint8_t sid_addresses[4] = { 0x00, 0x20, 0x40, 0x60 };

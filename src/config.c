@@ -2161,6 +2161,7 @@ ConfigError apply_config(bool at_boot)
   if (!at_boot) {
     usCFG("  Restarting PIO\n");
     apply_busclock_settings(false);
+    clone_push_blind_types();
   }
 
   usCFG("  Success: %d SIDs active\n", cfg.numsids);

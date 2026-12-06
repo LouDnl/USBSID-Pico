@@ -2534,10 +2534,11 @@ void print_help_manual(void)
   printf("  -en N,    --enabled N         : Socket is Enabled (1) or Disabled (0)\n");
   printf("  -ds N,    --dualsid N         : DualSID is On (1) or Off (0)\n");
   printf("  -chip N,  --chiptype N        : Set the socket chiptype to:\n");
-  printf("                                  0: %s, 1: %s, 2: %s, 3: %s, 4: %s\n",
-         chiptypes[0], chiptypes[1], chiptypes[2], chiptypes[3], chiptypes[4]);
-  printf("                                  5: %s, 6: %s, 7: %s, 8: %s, 9: %s\n",
-         chiptypes[5], chiptypes[6], chiptypes[7], chiptypes[8], chiptypes[9]);
+  for (size_t i = 0; i < count_of(chiptypes); i++) {
+    if ((i % 5) == 0) printf("                                  ");
+    printf("%zu: %s", i, chiptypes[i]);
+    printf((((i % 5) == 4) || (i == (count_of(chiptypes) - 1))) ? "\n" : ", ");
+  }
   printf("  -sid1 N,  --sid1type N        : Set the 1st SID type for this socket to:\n");
   printf("  -sid2 N,  --sid2type N        : Set the 2nd SID type for this socket to:\n");
   printf("                                  0: %s, 1: %s, 2: %s, 3: %s, 4: %s\n",

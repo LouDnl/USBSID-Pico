@@ -340,6 +340,7 @@ typedef enum ChipType
   CHIP_PDSID,     /* Public Domain SID */
   CHIP_BACKSID,   /* BackSID */
   CHIP_SIDEMU,    /* SIDEmu */
+  CHIP_TESID,     /* TESID */
   CHIP_COUNT,     /* Number of chiptypes */
 } ChipType;
 

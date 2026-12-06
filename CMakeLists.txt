@@ -438,6 +438,7 @@ set(SOURCEFILES
   ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_sidemu.c
   ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_fpgasid.c
   ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_backsid.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/sid/clone_tesid.c
   ${CMAKE_CURRENT_LIST_DIR}/src/mcu.c
   ${CMAKE_CURRENT_LIST_DIR}/src/usb_descriptors.c
 )

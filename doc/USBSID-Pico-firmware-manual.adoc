@@ -355,7 +355,7 @@ Available options are: +
 ==== Socket One/Two Chiptype
 Set the type of SID chip for this socket. +
 Available options are: +
-`MOS` (real SID), `Unknown`, `SKPico`, `ARMSID`, `ARM2SID`, `FPGASID`, `RedipSID`, `PDSID`, `BackSID`, `SIDEmu`
+`MOS` (real SID), `Unknown`, `SKPico`, `ARMSID`, `ARM2SID`, `FPGASID`, `RedipSID`, `PDSID`, `BackSID`, `SIDEmu`, `TESID`
 
 ==== Socket One/Two SID 1 type
 Available options are: +

@@ -10,7 +10,7 @@ const VA_ENABLED    = ['Disabled', 'Enabled'];
 const VA_TRUEFALSE  = ['False', 'True'];
 const VA_ONOFF      = ['Off', 'On'];
 const VA_MONOSTEREO = ['Mono', 'Stereo'];
-const VA_CHIPTYPES  = ['MOS', 'Unknown', 'SKPico', 'ARMSID', 'ARM2SID', 'FPGASID', 'RedipSID', 'PDSID', 'BackSID', 'SIDEmu'];
+const VA_CHIPTYPES  = ['MOS', 'Unknown', 'SKPico', 'ARMSID', 'ARM2SID', 'FPGASID', 'RedipSID', 'PDSID', 'BackSID', 'SIDEmu', 'TESID'];
 const VA_SIDTYPES   = ['Unknown', 'N/A', 'MOS8580', 'MOS6581', 'FMopl'];
 /* Clone chip config is unused, kept for later. */
 // const VA_CLONETYPES = ['Disabled', 'Other', 'SKPico', 'ARMSID', 'FPGASID', 'RedipSID'];
