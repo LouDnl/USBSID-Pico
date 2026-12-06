@@ -44,6 +44,7 @@
 #include <config_socket.h>
 #include <config_logging.h>
 #include <logging.h>
+#include <config_inband.h>
 #if defined(ONBOARD_EMULATOR)
 #include <c64app_embedded.h> /* C64APP_COUNT ~ USBSID-Player */
 #endif /* ONBOARD_EMULATOR */
@@ -104,7 +105,7 @@ bool midiconfig_offset_ok = false;
 
 
 /**
- * @brief Write back data to USB CDC or Vendor
+ * @brief Write back data to USB CDC, Vendor or in-band mailbox
  *
  * @param size_t buffersize
  */
@@ -116,6 +117,9 @@ void write_back_data(size_t buffersize)
       break;
     case 'W':
       webserial_write(wusb_itf, buffersize);
+      break;
+    case INBAND_RTYPE:
+      inband_reply(write_buffer_p, buffersize);
       break;
   }
   return;

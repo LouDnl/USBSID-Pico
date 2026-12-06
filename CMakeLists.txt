@@ -408,6 +408,7 @@ set(SOURCEFILES
   ${CMAKE_CURRENT_LIST_DIR}/src/config/config_bus.c
   ${CMAKE_CURRENT_LIST_DIR}/src/config/config_socket.c
   ${CMAKE_CURRENT_LIST_DIR}/src/config/config_logging.c
+  ${CMAKE_CURRENT_LIST_DIR}/src/config/config_inband.c
   ${CMAKE_CURRENT_LIST_DIR}/src/gpio.c
   ${CMAKE_CURRENT_LIST_DIR}/src/pio.c
   ${CMAKE_CURRENT_LIST_DIR}/src/dma.c

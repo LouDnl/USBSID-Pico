@@ -233,6 +233,14 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - add a section on blind chips: board config as source, unverified type changes, refused get and set
 * Update tested state of clone chips + regenerate PDF
 * Fix typo in `Embedded C64 Midi Applications` manual
+* Add in-band config mode over SID registers
+  - this prepares usbsid for use as peripheral on Ultimate64 and TeensyROM
+    - both implementations are still in development and not yet available
+  - add key sequence on registers 1D-1F of a SID slot to enter config mode
+  - add mailbox for config packets and replies on keyed slot
+  - drop writes to other slots and mute SIDs while config mode is on
+  - leave config mode on exit write, 5 s idle, SID reset and USB reset
+  - add reply type M to write_back_data
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

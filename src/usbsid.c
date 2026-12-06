@@ -45,6 +45,7 @@
 #include <midi_engine.h>
 #include <midi_handler.h>
 #include <asid.h>
+#include <config_inband.h>
 #include <logging.h>
 #ifdef USE_NET
 #include <net_bluetooth.h>
@@ -240,7 +241,8 @@ void webserial_write(volatile uint8_t * itf, uint32_t n)
  *
  * Called repeatedly by buffer_task to walk sid_buffer in steps of 2 (plain
  * write: register, value) or 4 (cycled write: register, value, cycle count)
- * bytes, issuing one cycled_write_operation per call. Keeps its walk index
+ * bytes, issuing one cycled_write_operation per call unless inband_write()
+ * consumes the write. Keeps its walk index
  * in a function-local static, letting successive calls continue where the last
  * one left off.
  *
@@ -253,7 +255,9 @@ int __no_inline_not_in_flash_func(do_buffer_tick)(int top, int step)
   static int i = 1;
   if (i < 1) i = 1;  /* Guard: static init unreliable with -O3 */
   if ((i + step) > MAX_BUFFER_SIZE) { i = 1; return i; } /* Guard: Cannot step outside of the maximum buffer range */
-  cycled_write_operation(sid_buffer[i], sid_buffer[i + 1], (step == 4 ? (sid_buffer[i + 2] << 8 | sid_buffer[i + 3]) : MIN_CYCLES));
+  if __us_likely(!inband_wants(sid_buffer[i]) || !inband_write(sid_buffer[i], sid_buffer[i + 1])) {
+    cycled_write_operation(sid_buffer[i], sid_buffer[i + 1], (step == 4 ? (sid_buffer[i + 2] << 8 | sid_buffer[i + 3]) : MIN_CYCLES));
+  }
   WRITEDBG(dtype, i, top, sid_buffer[i], sid_buffer[i + 1], (step == 4 ? (sid_buffer[i + 2] << 8 | sid_buffer[i + 3]) : MIN_CYCLES));
   usIO("[I %d] [%c] $%02X:%02X (%u)\n", i, dtype, sid_buffer[i], sid_buffer[i + 1], (step == 4 ? (sid_buffer[i + 2] << 8 | sid_buffer[i + 3]) : MIN_CYCLES));
   if (i+step >= top) {
@@ -312,6 +316,12 @@ static uint32_t __no_inline_not_in_flash_func(batch_read)(uint8_t count, uint32_
   if __us_unlikely(count == 0) {
     write_buffer[0] = 0x00;
     return BYTES_TO_SEND;
+  }
+  if __us_unlikely(inband_active) {  /* Config mode: mailbox and sid_memory */
+    for (uint8_t i = 0; i < count; i++) {
+      write_buffer[i] = inband_read(sid_buffer[i + 1]);
+    }
+    return count;
   }
   for (uint8_t i = 0; i < count; i++) {
     write_buffer[i] = cycled_read_operation(sid_buffer[i + 1], 0);
@@ -382,7 +392,9 @@ void __no_inline_not_in_flash_func(process_buffer)(volatile uint8_t * itf, volat
   if __us_likely(command == CYCLED_WRITE) {
     // n_bytes = (n_bytes == 0) ? 4 : n_bytes; /* if byte count is zero, this is a single write packet */
     if __us_unlikely(n_bytes == 0) {
-      cycled_write_operation(sid_buffer[1], sid_buffer[2], (sid_buffer[3] << 8 | sid_buffer[4]));
+      if __us_likely(!inband_wants(sid_buffer[1]) || !inband_write(sid_buffer[1], sid_buffer[2])) {
+        cycled_write_operation(sid_buffer[1], sid_buffer[2], (sid_buffer[3] << 8 | sid_buffer[4]));
+      }
       WRITEDBG(dtype, n_bytes, n_bytes, sid_buffer[1], sid_buffer[2], (sid_buffer[3] << 8 | sid_buffer[4]));
       usIO("[I %d] [%c] $%02X:%02X (%u)\n", n_bytes, dtype, sid_buffer[1], sid_buffer[2], (sid_buffer[3] << 8 | sid_buffer[4]));
     } else {
@@ -393,7 +405,9 @@ void __no_inline_not_in_flash_func(process_buffer)(volatile uint8_t * itf, volat
   if __us_likely(command == WRITE) {
     // n_bytes = (n_bytes == 0) ? 2 : n_bytes; /* if byte count is zero, this is a single write packet */
     if __us_likely(n_bytes == 0) {
-      cycled_write_operation(sid_buffer[1], sid_buffer[2], 6);  /* Add 6 cycles to each write for LDA(2) & STA(4) */
+      if __us_likely(!inband_wants(sid_buffer[1]) || !inband_write(sid_buffer[1], sid_buffer[2])) {
+        cycled_write_operation(sid_buffer[1], sid_buffer[2], 6);  /* Add 6 cycles to each write for LDA(2) & STA(4) */
+      }
       WRITEDBG(dtype, n_bytes, n_bytes, sid_buffer[1], sid_buffer[2], 6);
       usIO("[I %d] [%c] $%02X:%02X (%u)\n", n_bytes, dtype, sid_buffer[1], sid_buffer[2], 6);
     } else {
@@ -410,7 +424,9 @@ void __no_inline_not_in_flash_func(process_buffer)(volatile uint8_t * itf, volat
       : read_cost_probe(sid_buffer[1], n_bytes);
 #else
     if __us_likely(n_bytes == 0) {  /* Single read */
-      write_buffer[0] = cycled_read_operation(sid_buffer[1], 0);  /* write the address to the SID and read the data back */
+      write_buffer[0] = __us_unlikely(inband_active)
+        ? inband_read(sid_buffer[1])  /* Config mode: mailbox and sid_memory */
+        : cycled_read_operation(sid_buffer[1], 0);  /* write the address to the SID and read the data back */
     } else {
       n_reply = batch_read(n_bytes, *n);
     }
@@ -435,7 +451,9 @@ SIDCHANGEDETECTED:;
     switch (subcommand) {
       case CYCLED_READ:
         usIO("[I %d] [%c] $%02X %u\n", n_bytes, dtype, sid_buffer[1], (sid_buffer[2] << 8 | sid_buffer[3]));
-        write_buffer[0] = cycled_read_operation(sid_buffer[1], (sid_buffer[2] << 8 | sid_buffer[3]));
+        write_buffer[0] = __us_unlikely(inband_active)
+          ? inband_read(sid_buffer[1])  /* Config mode: mailbox and sid_memory */
+          : cycled_read_operation(sid_buffer[1], (sid_buffer[2] << 8 | sid_buffer[3]));
         switch (rtype) {  /* write the result to the USB client */
           case 'C':
             cdc_write(itf, BYTES_TO_SEND);
@@ -466,6 +484,7 @@ SIDCHANGEDETECTED:;
         unmute_sid();
         break;
       case RESET_SID:
+        inband_exit();  /* Unmute before reset clears volume state */
         if (sid_buffer[1] == 0) {
           usDBG("RESET_SID\n");
           reset_sid();
@@ -618,6 +637,7 @@ void tud_mount_cb(void)
 {
   /* usDBG("[%s]\n", __func__); */
   usCDC("Mount\n");
+  inband_request_exit();  /* Bus reset ends in a new mount */
 }
 
 /**
@@ -629,6 +649,7 @@ void tud_mount_cb(void)
 void tud_umount_cb(void)
 {
   set_receivedata(false), dtype = rtype = ntype;
+  inband_request_exit();
 #if defined(USE_SID_STREAM)
   stream_stop();
 #endif
@@ -650,6 +671,7 @@ void tud_suspend_cb(bool remote_wakeup_en)
   /* usDBG("[%s] remote_wakeup_en:%d\n", __func__, remote_wakeup_en); */
   usCDC("remote_wakeup_en:%d\n", remote_wakeup_en);
   set_receivedata(false), dtype = rtype = ntype;
+  inband_request_exit();
 #if defined(USE_SID_STREAM)
   stream_stop();
 #endif
@@ -1082,6 +1104,7 @@ void __us_noreturn core0_loop(void)
   while (1) {
     tud_task_ext(0, false);  /* equals tud_task(). The timout_ms is already at 0 and is _always_ discarded in osal_none.h */
     if (rx_ring_on) rx_ring_task();  /* Play one queued USB RX packet */
+    if __us_unlikely(inband_watch) inband_task();  /* In-band config mode */
 #if defined(USE_SID_STREAM)
     stream_task();  /* SID memory stream, own vendor interface */
 #endif
