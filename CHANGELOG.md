@@ -231,6 +231,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - add TESID to the chip lists, the overview and the power off table
   - describe manual chip type setup and what auto detection does to a TESID socket
   - add a section on blind chips: board config as source, unverified type changes, refused get and set
+* Update tested state of clone chips + regenerate PDF
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

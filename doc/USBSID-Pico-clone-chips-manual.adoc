@@ -29,8 +29,12 @@ Requirements:
 Socket numbers and SID numbers are 1 based. `S` is the socket (`1` or `2`), `N` is a SID in that socket (`1` or `2`).
 
 == Test status
-Only reading is tested on hardware. Changing settings (SID type changes, setting writes, sync and the chip flash saves) is not tested on hardware. Use these functions with care and verify each result. +
-SID type changes and sync on a TESID R2 are tested on hardware (PCB revision v1.0).
+Reading and changing settings (SID type changes, setting writes, sync and the chip flash saves) has been tested on hardware. +
+Use these functions with care and verify each result. +
+
+Tested on all PCB revisions: FPGASID, SIDEmu, SIDKICK-pico, PDSID, ARM2SID +
+Tested on PCB revision v1.0: TESID R2 (SID type changes and sync) +
+Untested: ARMSID, BackSID
 
 == Warnings
 
