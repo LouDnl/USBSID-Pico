@@ -659,7 +659,7 @@ static void test_gate(void)
   /* Every clone chip with a bus config passes when the caps chip matches */
   {
     static const uint8_t chips[] = { CHIP_SKPICO, CHIP_ARMSID, CHIP_ARM2SID, CHIP_FPGASID,
-                                     CHIP_PDSID, CHIP_BACKSID, CHIP_SIDEMU };
+                                     CHIP_PDSID, CHIP_BACKSID, CHIP_SIDEMU, CHIP_TESID };
     for (i = 0; i < (int)N(chips); i++) {
       g = good_gate();
       g.key_chip = chips[i];
@@ -697,7 +697,7 @@ static void test_gate(void)
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_UNKNOWN);
   g = good_gate(); g.caps_chip = CHIP_REDIPSID;
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_REDIPSID);
-  g = good_gate(); g.caps_chip = CHIP_TESID;
+  g = good_gate(); g.caps_chip = CHIP_TESID + 1;
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_NO_BUS);
   g = good_gate(); g.caps_flags = CLONE_CAPF_SET_TYPE;
   CHECK(cfg_clone_gate(&g) == CLONE_GATE_NO_SID_OK);
@@ -849,7 +849,7 @@ static void test_key_table(void)
   CHECK(cfg_clone_chip_keys(CHIP_ARM2SID, keys, CLONE_CHIPS_MAX_KEYS) == 18);
   n = cfg_clone_chip_keys(CHIP_SIDEMU, keys, CLONE_CHIPS_MAX_KEYS);
   CHECK(n == 15);
-  CHECK(total == 2 + 6 + 18 + 15 + 15 + 31 + 3);
+  CHECK(total == 2 + 6 + 18 + 15 + 15 + 31 + 3 + 6);
   /* Only the four chips, every row is v1, every row has a label */
   for (i = 0; i < total; i++) {
     CHECK(cfg_clone_chip_supported(table[i].chip));
@@ -3577,6 +3577,57 @@ static void test_sk_version_key(void)
   CHECK_STR(text, "unknown");
 }
 
+/* TESID */
+
+static void test_te_keys(void)
+{
+  static const CloneStep want_all[] = {
+    CLONE_W(0x1C, 0xE1, 30), CLONE_W(0x1F, 'T', 30), CLONE_W(0x1E, 'Q', 30), CLONE_W(0x1D, 0xC9, 30),
+  };
+  static const CloneStep w_filter[] = { CLONE_W(0x1C, 0xE0, 30) };
+  static const CloneStep w_bad_filter[] = { CLONE_W(0x1C, 0xE2, 30) };
+  static const CloneStep w_waves[] = { CLONE_W(0x1F, 'T', 30), CLONE_W(0x1E, 'Q', 30), CLONE_W(0x1D, 0xCF, 30) };
+  static const CloneStep w_short[] = { CLONE_W(0x1F, 'T', 30), CLONE_W(0x1E, 'Q', 30) };
+  static const CloneStep w_order[] = { CLONE_W(0x1E, 'Q', 30), CLONE_W(0x1F, 'T', 30), CLONE_W(0x1D, 0xC0, 30) };
+  static const CloneStep w_model[] = { CLONE_W(0x1F, 'D', 6) };
+  static const CloneStep r_1d[] = { CLONE_R(0x1D, 6) };
+  const CloneKey *keys[CLONE_CHIPS_MAX_KEYS];
+  CloneSetPair pairs[4];
+  CloneChipPlan cp;
+  CloneBusPlan p;
+  char err[CLONE_CHIPS_ERR_LEN];
+  uint8_t chip = 0;
+  CHECK(cfg_clone_chip_keys(CHIP_TESID, keys, CLONE_CHIPS_MAX_KEYS) == 6);
+  CHECK(cfg_clone_chip_supported(CHIP_TESID) && cfg_clone_chip_max_sid(CHIP_TESID) == 1);
+  CHECK(cfg_clone_chip_from_name("tesid", &chip) == 0 && chip == CHIP_TESID);
+  CHECK(key_of(CHIP_TESID, "type")->flags & CLONE_KEYF_TYPE);
+  CHECK(key_of(CHIP_TESID, "filter")->flags & CLONE_KEYF_WRITEONLY);
+  /* filter, alt-triangle and alt-noise: one $1c write and one waveform write with bits 1 and 8 */
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "filter=cb", &pairs[0], err, sizeof err) == 0 && pairs[0].value == 1);
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "alt-triangle=on", &pairs[1], err, sizeof err) == 0);
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "alt-noise=on", &pairs[2], err, sizeof err) == 0);
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "alt-saw=off", &pairs[3], err, sizeof err) == 0);
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "filter=srr", &pairs[0], err, sizeof err) != 0);
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "filter=cb", &pairs[0], err, sizeof err) == 0);
+  CHECK(cfg_clone_te_build_write(pairs, 4, &cp, err, sizeof err) == 0);
+  CHECK(cp.chip == CHIP_TESID && cp.n_enter == 0 && cp.n_exit == 0 && cp.n_reads == 0);
+  CHECK(steps_eq(cp.body, cp.n_body, want_all, N(want_all)));
+  CHECK(check_chip_plan(CHIP_TESID, &cp, err, sizeof err) == 0);
+  /* filter alone: no waveform write */
+  CHECK(cfg_clone_te_build_write(pairs, 1, &cp, err, sizeof err) == 0 && cp.n_body == 1);
+  /* type goes through CLONE_SET_SIDTYPE, never a bus write */
+  CHECK(cfg_clone_parse_pair(CHIP_TESID, "type=6581", &pairs[0], err, sizeof err) == 0);
+  CHECK(cfg_clone_te_build_write(pairs, 1, &cp, err, sizeof err) != 0);
+  /* Whitelist */
+  p = make_plan(NULL, 0, w_filter, N(w_filter), NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) == 0);
+  p = make_plan(NULL, 0, w_waves, N(w_waves), NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) == 0);
+  p = make_plan(NULL, 0, w_bad_filter, 1, NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) != 0);
+  p = make_plan(NULL, 0, w_short, N(w_short), NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) != 0);
+  p = make_plan(NULL, 0, w_order, N(w_order), NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) != 0);
+  p = make_plan(NULL, 0, w_model, 1, NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) != 0);
+  p = make_plan(NULL, 0, r_1d, 1, NULL, 0); CHECK(cfg_clone_check_plan(CHIP_TESID, &p, err, sizeof err) != 0);
+}
+
 /* FMOpl command */
 
 static void test_fmopl_ids(void)
@@ -3733,6 +3784,7 @@ int main(void)
   test_bs_plans();
   test_bs_whitelist();
   test_new_chip_dry_run();
+  test_te_keys();
   test_sk_u64_sid2();
   test_sk_warnings();
   test_sk_profile_type();

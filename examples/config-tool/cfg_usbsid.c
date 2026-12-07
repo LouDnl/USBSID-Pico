@@ -2325,7 +2325,7 @@ void print_help_clone(void)
   printf("                                  MASK bit 0 socket 1, bit 1 socket 2, 0 or empty for both\n");
   printf("                                  Prints the status of each SID, not selected sockets are shown as such\n");
   printf("¹ --clone-keys [CHIP]           : List settings keys, values and flags of the clone chips, needs no board\n");
-  printf("                                  CHIP: pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid, no argument lists all\n");
+  printf("                                  CHIP: pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid, tesid, no argument lists all\n");
   printf("¹ --clone-get S N [KEY ...|all] : Read settings of the clone chip, prints KEY=VALUE lines, no key or 'all' reads every key\n");
   printf("                                  The values are valid input for --clone-set, read only keys are refused there\n");
   printf("¹ --clone-set S N KEY=VALUE ... : Set settings of the clone chip, all pairs in one session, each is read back and verified\n");
@@ -2339,6 +2339,8 @@ void print_help_clone(void)
   printf("                                  Ultimate64 firmware writes sid2-type none and pst values with the profile (no FMOpl),\n");
   printf("                                  board config keeps its SID 2 type\n");
   printf("                                  SKPico fw-version is the version string, Ultimate64 firmware shows /UDAC64 or /UPWM64\n");
+  printf("                                  TESID keys are write only and lost at power off, the alt- keys go in one write,\n");
+  printf("                                  the ones not given are sent as off\n");
   printf("  --clone-dry-run                 : Modifier for get, set, set-type and sync: print the register sequence, send nothing\n");
   printf("  --clone-chip NAME               : Chip for the keys, with --clone-dry-run no board is needed (offsets are shown relative to chip base)\n");
   printf("                                  With a board this chip must match the socket's chip type, else nothing is sent\n");

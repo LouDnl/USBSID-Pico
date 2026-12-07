@@ -116,6 +116,15 @@ static const uint8_t arm_mem_queries[ARM_N_MEM] = { 0x4D, 0x58, 0x4C, 0x48 };
 #define BS_WAIT_MS       33
 #define BS_TRIES         4
 
+/* TESID registers, write only */
+#define TE_REG_FILTER    0x1C
+#define TE_REG_WAVE      0x1D
+#define TE_REG_KEY2      0x1E
+#define TE_REG_KEY1      0x1F
+#define TE_FILTER_CMD    0xE0
+#define TE_WAVE_CMD      0xC0
+#define TE_CMD_CYCLES    30    /* Cycles before each write, TherapSID holds CS 25 us */
+
 /* Text helpers */
 
 static void put(char *buf, size_t len, int *pos, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
@@ -176,6 +185,7 @@ static const struct { uint8_t chip; const char *name; } chip_cli_names[] = {
   { CHIP_SIDEMU,   "sidemu" },
   { CHIP_FPGASID,  "fpgasid" },
   { CHIP_BACKSID,  "backsid" },
+  { CHIP_TESID,    "tesid" },
 };
 
 const char * cfg_clone_chip_cli_name(uint8_t chip)
@@ -201,7 +211,7 @@ int cfg_clone_chip_from_name(const char *name, uint8_t *chip)
 int cfg_clone_chip_supported(uint8_t chip)
 {
   return chip == CHIP_PDSID || chip == CHIP_ARMSID || chip == CHIP_ARM2SID || chip == CHIP_SIDEMU ||
-         chip == CHIP_SKPICO || chip == CHIP_FPGASID || chip == CHIP_BACKSID;
+         chip == CHIP_SKPICO || chip == CHIP_FPGASID || chip == CHIP_BACKSID || chip == CHIP_TESID;
 }
 
 int cfg_clone_chip_max_sid(uint8_t chip)
@@ -459,6 +469,8 @@ static void format_chip_keys(char *buf, size_t cap, int *pos, uint8_t chip)
     case CHIP_FPGASID: title = "FPGASID";
       note = "N is ignored, live values only and never stored, the sid2- keys need FPGA revision 7 or higher"; break;
     case CHIP_BACKSID: title = "BackSID"; note = "one SID, N = 1, the filter type is stored by the chip at once"; break;
+    case CHIP_TESID:   title = "TESID";
+      note = "one SID, N = 1, write only and lost at power off, the alt- keys not given in a set are sent as off"; break;
     default: break;
   }
   put(buf, cap, pos, "%s (--clone-chip %s): %s\n", title, cfg_clone_chip_cli_name(chip), note);
@@ -478,7 +490,7 @@ static void format_chip_keys(char *buf, size_t cap, int *pos, uint8_t chip)
 int cfg_clone_format_keys(char *buf, size_t cap, uint8_t chip)
 {
   static const uint8_t chips[] = { CHIP_PDSID, CHIP_ARMSID, CHIP_ARM2SID, CHIP_SIDEMU,
-                                   CHIP_SKPICO, CHIP_FPGASID, CHIP_BACKSID };
+                                   CHIP_SKPICO, CHIP_FPGASID, CHIP_BACKSID, CHIP_TESID };
   int pos = 0;
   if (buf != NULL && cap > 0) buf[0] = '\0';
   for (size_t i = 0; i < ARRAY_LEN(chips); i++) {
@@ -1922,6 +1934,35 @@ int cfg_clone_verify_write(const CloneChipPlan *plan, const CloneSetPair *pairs,
   return cfg_clone_verify_raw(&raw, pairs, count, result, actual, err, cap);
 }
 
+int cfg_clone_te_build_write(const CloneSetPair *pairs, size_t count, CloneChipPlan *plan, char *err, size_t cap)
+{
+  Builder b = { plan, BLK_BODY, 0 };
+  int filter = -1, waves = -1;
+  if (plan == NULL || (pairs == NULL && count > 0)) return -1;
+  memset(plan, 0, sizeof *plan);
+  plan->chip = CHIP_TESID;
+  for (size_t i = 0; i < count; i++) {
+    const CloneKey *k = pairs[i].key;
+    if (k->chip != CHIP_TESID || (k->access != CLONE_ACC_TE_FILTER && k->access != CLONE_ACC_TE_WAVE)) {
+      seterr(err, cap, "key '%s' has no TESID bus write", k->name);
+      return -1;
+    }
+    if (k->access == CLONE_ACC_TE_FILTER) {
+      filter = pairs[i].value & k->mask;
+    } else {
+      if (waves < 0) waves = 0;
+      if (pairs[i].value) waves |= k->mask;
+    }
+  }
+  if (filter >= 0) bw(&b, TE_REG_FILTER, (uint8_t)(TE_FILTER_CMD | filter), TE_CMD_CYCLES);
+  if (waves >= 0) {
+    bw(&b, TE_REG_KEY1, 'T', TE_CMD_CYCLES);
+    bw(&b, TE_REG_KEY2, 'Q', TE_CMD_CYCLES);
+    bw(&b, TE_REG_WAVE, (uint8_t)(TE_WAVE_CMD | waves), TE_CMD_CYCLES);
+  }
+  return 0;
+}
+
 /* Whitelist */
 
 static const CloneStep pd_exit_steps[] = { CLONE_W(0x1D, 0x00, 6) };
@@ -2187,6 +2228,35 @@ static int check_plan_backsid(const CloneBusPlan *plan, char *err, size_t cap)
   return 0;
 }
 
+/** TESID: $1c = $e0..$e1 alone, or $1f = 'T', $1e = 'Q', $1d = $c0..$cf in this order, no reads */
+static int check_plan_tesid(const CloneBusPlan *plan, char *err, size_t cap)
+{
+  const CloneStep *blocks[3] = { plan->enter, plan->body, plan->exit };
+  size_t counts[3] = { plan->n_enter, plan->n_body, plan->n_exit };
+  int seq = 0;
+  for (int bl = 0; bl < 3; bl++) {
+    for (size_t i = 0; i < counts[bl]; i++) {
+      const CloneStep *s = &blocks[bl][i];
+      if (s->type == CLONE_STEP_R || s->type == CLONE_STEP_EXPECT) {
+        seterr(err, cap, "refused: a TESID plan has no reads");
+        return -1;
+      }
+      if (s->type != CLONE_STEP_W) continue;
+      if (seq == 0 && s->off == TE_REG_FILTER && (s->val & 0xFE) == TE_FILTER_CMD) continue;
+      if (seq == 0 && s->off == TE_REG_KEY1 && s->val == 'T') { seq = 1; continue; }
+      if (seq == 1 && s->off == TE_REG_KEY2 && s->val == 'Q') { seq = 2; continue; }
+      if (seq == 2 && s->off == TE_REG_WAVE && (s->val & 0xF0) == TE_WAVE_CMD) { seq = 0; continue; }
+      seterr(err, cap, "refused: TESID write $%02X=$%02X is outside the whitelist", s->off, s->val);
+      return -1;
+    }
+  }
+  if (seq != 0) {
+    seterr(err, cap, "refused: TESID waveform sequence is not complete");
+    return -1;
+  }
+  return 0;
+}
+
 int cfg_clone_check_plan(uint8_t chip, const CloneBusPlan *plan, char *err, size_t cap)
 {
   const CloneStep *blocks[3];
@@ -2200,6 +2270,7 @@ int cfg_clone_check_plan(uint8_t chip, const CloneBusPlan *plan, char *err, size
   if (chip == CHIP_SKPICO) return check_plan_skpico(plan, err, cap);
   if (chip == CHIP_FPGASID) return check_plan_fpgasid(plan, err, cap);
   if (chip == CHIP_BACKSID) return check_plan_backsid(plan, err, cap);
+  if (chip == CHIP_TESID) return check_plan_tesid(plan, err, cap);
   blocks[0] = plan->enter; counts[0] = plan->n_enter;
   blocks[1] = plan->body;  counts[1] = plan->n_body;
   blocks[2] = plan->exit;  counts[2] = plan->n_exit;

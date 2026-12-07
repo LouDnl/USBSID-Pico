@@ -546,7 +546,7 @@ static int arg_chip(int argc, char **argv)
     uint8_t chip;
     if (argv[i] == NULL || strcmp(argv[i], "--clone-chip") != 0) continue;
     if (!has_value(argc, argv, i + 1) || cfg_clone_chip_from_name(argv[i + 1], &chip) != 0) {
-      printf("--clone-chip requires a chip name: pdsid, armsid, arm2sid, skpico, sidemu, fpgasid or backsid\n");
+      printf("--clone-chip requires a chip name: pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid or tesid\n");
       return -2;
     }
     return chip;
@@ -1068,6 +1068,10 @@ static int cfg_clone_get(USBSIDitf us, int socket, int sid, int given, int dry_r
   rc = ctx_open(&c, "--clone-get", us, socket, sid, given, dry_run);
   if (rc != CFG_CLONE_EXIT_OK) return rc;
   if (c.chip == CHIP_FPGASID) return fs_get(&c, dry_run, names, n_names);
+  if (c.chip == CHIP_TESID) {
+    printf("Refused: TESID keys are write only, the chip has no readback\n");
+    return CFG_CLONE_EXIT_REFUSED;
+  }
   all = (n_names == 0 || (n_names == 1 && !strcmp(names[0], "all")));
   n = collect_keys(c.chip, names, n_names, keys, CLONE_CHIPS_MAX_KEYS);
   if (n < 0) return CFG_CLONE_EXIT_REFUSED;
@@ -1507,6 +1511,55 @@ static int fs_set(CloneCtx *c, int dry_run, const CloneSetPair *types, size_t n_
   return print_verify(raws, n_raw, result, actual, 0) ? CFG_CLONE_EXIT_FAIL : CFG_CLONE_EXIT_OK;
 }
 
+/**
+ * @brief: Set keys of a TESID: type steps, then one write session for the
+ * filter and alt- keys. Nothing is read back, every key is unverified.
+ *
+ * @return: CFG_CLONE_EXIT_OK or the exit code, text is printed
+ */
+static int te_set(CloneCtx *c, int dry_run, const CloneSetPair *types, size_t n_type,
+                  const CloneSetPair *raws, size_t n_raw)
+{
+  CloneChipPlan wplan;
+  CloneBusResult res;
+  CloneRaw raw;
+  char err[CLONE_CHIPS_ERR_LEN];
+  int result[CLONE_CHIPS_MAX_KEYS];
+  int32_t actual[CLONE_CHIPS_MAX_KEYS];
+  size_t n_alt = 0;
+  int rc;
+  if (cfg_clone_te_build_write(raws, n_raw, &wplan, err, sizeof err) != 0) {
+    printf("--clone-set: %s\n", err);
+    return CFG_CLONE_EXIT_REFUSED;
+  }
+  for (size_t i = 0; i < n_raw; i++) if (raws[i].key->access == CLONE_ACC_TE_WAVE) n_alt++;
+  if (dry_run) {
+    dry_header(c, "set");
+    for (size_t i = 0; i < n_type; i++) {
+      rc = type_step(c, &types[i], 1);
+      if (rc != CFG_CLONE_EXIT_OK) return rc;
+    }
+    if (n_raw > 0) dry_print("Session: write, the chip has no readback", &wplan, c->base);
+    if (n_alt > 0 && n_alt < 4) printf("alt- keys not given are sent as off\n");
+    return CFG_CLONE_EXIT_OK;
+  }
+  for (size_t i = 0; i < n_type; i++) {
+    rc = type_step(c, &types[i], 0);
+    if (rc != CFG_CLONE_EXIT_OK) return rc;
+  }
+  if (n_raw == 0) return CFG_CLONE_EXIT_OK;
+  rc = session_run(c, &wplan, &res);
+  if (rc != CFG_CLONE_EXIT_OK) return rc;
+  if (n_alt > 0 && n_alt < 4) printf("alt- keys not given were sent as off\n");
+  /* Every TESID key is write only: no read is needed to mark them unverified */
+  memset(&raw, 0, sizeof raw);
+  if (cfg_clone_verify_raw(&raw, raws, n_raw, result, actual, err, sizeof err) != 0) {
+    printf("Chip verify failed: %s\n", err);
+    return CFG_CLONE_EXIT_FAIL;
+  }
+  return print_verify(raws, n_raw, result, actual, 0) ? CFG_CLONE_EXIT_FAIL : CFG_CLONE_EXIT_OK;
+}
+
 static int cfg_clone_setkeys(USBSIDitf us, int socket, int sid, int given, int dry_run, char **args, int n_args)
 {
   CloneCtx c;
@@ -1576,6 +1629,7 @@ static int cfg_clone_setkeys(USBSIDitf us, int socket, int sid, int given, int d
   }
   if (c.chip == CHIP_SKPICO) return sk_set(&c, dry_run, types, n_type, raw_pairs, n_raw);
   if (c.chip == CHIP_FPGASID) return fs_set(&c, dry_run, types, n_type, raw_pairs, n_raw);
+  if (c.chip == CHIP_TESID) return te_set(&c, dry_run, types, n_type, raw_pairs, n_raw);
   /* Raw plans are built from an assumed or read image, a refusal sends nothing */
   if (dry_run) {
     dry_header(&c, "set");
@@ -1637,7 +1691,7 @@ static int cfg_clone_keys_print(const char *name)
   uint8_t chip = 0;
   if (name != NULL) {
     if (cfg_clone_chip_from_name(name, &chip) != 0) {
-      printf("--clone-keys: unknown chip '%s', use pdsid, armsid, arm2sid, skpico, sidemu, fpgasid or backsid\n", name);
+      printf("--clone-keys: unknown chip '%s', use pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid or tesid\n", name);
       return CFG_CLONE_EXIT_REFUSED;
     }
     if (!cfg_clone_chip_supported(chip)) {

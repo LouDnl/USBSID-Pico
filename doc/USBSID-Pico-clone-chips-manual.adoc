@@ -33,7 +33,7 @@ Reading and changing settings (SID type changes, setting writes, sync and the ch
 Use these functions with care and verify each result. +
 
 Tested on all PCB revisions: FPGASID, SIDEmu, SIDKICK-pico, PDSID, ARM2SID +
-Tested on PCB revision v1.0: TESID R2 (SID type changes and sync) +
+Tested on PCB revision v1.0: TESID R2 (SID type changes, sync and settings) +
 Untested: ARMSID, BackSID
 
 == Warnings
@@ -87,7 +87,7 @@ Do not change chip settings while a tune plays. Stop all players and other tools
 |PDsid |1 |`6581`, `8580` |No save available |None
 |SIDEmu |1 |`6581`, `8580` with model variants |After `--clone-sync` |Oscillators, EXT IN, filter, LEDs, speech, pot smoothing
 |BackSID |1 |`6581`, `8580` |Yes, at once |None
-|TESID |1 |`6581`, `8580` |No |None
+|TESID |1 |`6581`, `8580` |No |Filter mode, alternate waveforms (write only)
 |===
 
 `8580` DigiBoost is available on the SIDKick-pico only.
@@ -165,7 +165,7 @@ A full auto detection (`cfg_usbsid -auto`, and socket change detection at boot o
 |`--clone-chip NAME` |Chip name for the keys. Together with `--clone-dry-run`, get and set need no board.
 |===
 
-Chip names: `pdsid`, `armsid`, `arm2sid`, `skpico`, `sidemu`, `fpgasid`, `backsid`. TESID has no setting keys and no chip name. +
+Chip names: `pdsid`, `armsid`, `arm2sid`, `skpico`, `sidemu`, `fpgasid`, `backsid`, `tesid`. +
 `cfg_usbsid -h clone` prints the built in help.
 
 === Read capabilities and settings
@@ -209,6 +209,7 @@ cfg_usbsid --clone-set 1 1 osc2=off pot-smoothing-x=5
 * Keys that change a SID type (`type`, `model`, `sid1-type`, `sid2-type`, `sidS-quick-type`, `filter`) use the same checked type change as `--clone-set-type`. The type change runs first.
 * Other keys are written to the chip, read back and reported as `verified`, `unverified (no readback)` or `MISMATCH`. A mismatch is not restored automatically.
 * Read only keys are refused.
+* Write only keys (TESID) are sent without readback and reported as unverified. `--clone-get` refuses them.
 
 === Save with sync
 
@@ -293,7 +294,7 @@ The https://github.com/LouDnl/USBSID-Configtool[USBSID-Configtool] shows chip ty
 |`REVERT` |Drop changes that are not applied.
 |===
 
-The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID` screen adds `DIAGNOSTICS` and `STORED SLOTS` (read only). The `SKPICO` screen shows settings and warnings that match a chip's firmware. The `TESID` screen has the SID type row, `SYNC CHIPS TO BOARD` and `REFRESH` only, and notes that a type change is not verified.
+The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID` screen adds `DIAGNOSTICS` and `STORED SLOTS` (read only). The `SKPICO` screen shows settings and warnings that match a chip's firmware. The `TESID` screen has the SID type row, rows for the filter mode and the alternate waveforms, `APPLY LIVE`, `SYNC CHIPS TO BOARD` and `REFRESH`. It has no `READ`, and notes that changes are not verified. After a type change on this screen it sends the last applied filter mode and waveforms again.
 
 == Saved and lost at power off
 
@@ -306,7 +307,7 @@ The `ARM2SID` screen adds `EMULATION AND ADDRESS MAP` (read only). The `FPGASID`
 |FPGASID |All changes |Nothing
 |PDsid |Type change, treated as not stored |The chip has no save command
 |BackSID |- |The chip stores its type at once, board configuration is saved with it
-|TESID |Type change |Nothing. The board sends its SID type at boot
+|TESID |Type change, filter mode, waveforms |Nothing. The board sends its SID type at boot, the other settings are lost
 |===
 
 For the board configuration:
@@ -708,7 +709,6 @@ A blind chip cannot be probed or read back. TESID R2 is such a chip: it is write
 * The SID type comes from board configuration. The board sends it at boot and on each configuration apply. At power-up the chip runs as `8580` until the board sends its type.
 * A type change skips probe and readback and is reported as unverified.
 * `--clone-caps` prints a `Readback` line: `none, type changes are not verified, sent from board config at boot`.
-* `--clone-get` and `--clone-set` are refused with `the chip in this socket has no bus configuration`.
 * Nothing is stored in the chip. `--clone-sync` sends the type and saves board configuration.
 
 [source,bash]
@@ -716,6 +716,31 @@ A blind chip cannot be probed or read back. TESID R2 is such a chip: it is write
 cfg_usbsid --clone-caps 2 1
 cfg_usbsid --clone-set-type 2 1 6581
 cfg_usbsid --clone-sync 2
+----
+
+=== Settings
+TESID R2 has a filter mode and four alternate waveforms. All keys are write only.
+
+[cols="3,2,5",options="header"]
+|===
+|Key |Values |Function
+|`type` |`6581`, `8580` |SID type, same as `--clone-set-type`
+|`filter` |`normal`, `cb` |Filter mode, `cb` is circuit-bent
+|`alt-triangle` |`off`, `on` |NES-style triangle
+|`alt-saw` |`off`, `on` |Sine instead of saw
+|`alt-pulse` |`off`, `on` |Big square swarm instead of pulse, pulse width sets its width
+|`alt-noise` |`off`, `on` |NES-style 15 bit noise
+|===
+
+* The four waveforms go to the chip in one write. When a set has an `alt-` key, the `alt-` keys not given are sent as `off`.
+* Settings are reported as unverified. `--clone-get` is refused: `TESID keys are write only, the chip has no readback`.
+* The settings are lost at power off. A type change can reset them: send them again after one.
+
+[source,bash]
+----
+cfg_usbsid --clone-set 2 1 filter=cb
+cfg_usbsid --clone-set 2 1 alt-saw=on alt-noise=on
+cfg_usbsid --clone-set 2 1 filter=normal alt-triangle=off alt-saw=off alt-pulse=off alt-noise=off
 ----
 
 == Known limitations

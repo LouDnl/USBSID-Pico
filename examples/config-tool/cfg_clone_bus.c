@@ -459,6 +459,7 @@ int cfg_clone_chip_has_bus(uint8_t chip)
     case CHIP_PDSID:
     case CHIP_BACKSID:
     case CHIP_SIDEMU:
+    case CHIP_TESID:
       return 1;
     default:
       return 0;

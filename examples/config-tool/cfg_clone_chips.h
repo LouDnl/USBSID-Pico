@@ -127,7 +127,7 @@ typedef enum CloneVerify {
 
 /* Chips and keys */
 
-/** Return the CLI name of a chip (pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid) or NULL */
+/** Return the CLI name of a chip (pdsid, armsid, arm2sid, skpico, sidemu, fpgasid, backsid, tesid) or NULL */
 const char * cfg_clone_chip_cli_name(uint8_t chip);
 /** Parse a CLI chip name (any case), 0 or -1 */
 int cfg_clone_chip_from_name(const char *name, uint8_t *chip);
@@ -326,6 +326,15 @@ int cfg_clone_fs_build_read(int sid, const CloneKey * const *keys, size_t count,
  */
 int cfg_clone_fs_build_write(int sid, const CloneSetPair *pairs, size_t count, const CloneRaw *old_raw,
                              CloneChipPlan *plan, char *err, size_t cap);
+/**
+ * @brief: Build the TESID session that writes filter and alt- keys.
+ *
+ * Write only, no reads. The alt- keys share one write: given ones set
+ * their bit, the others are sent as off.
+ *
+ * @return: 0 or -1 with the problem in err
+ */
+int cfg_clone_te_build_write(const CloneSetPair *pairs, size_t count, CloneChipPlan *plan, char *err, size_t cap);
 /**
  * @brief: Refuse FPGASID keys that need the SID 2 swap mode on a chip below FPGA revision 7.
  *
