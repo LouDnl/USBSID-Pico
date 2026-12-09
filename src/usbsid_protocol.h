@@ -100,6 +100,7 @@
 #define USBSID_UPLOAD_FILE_STDIN         0x00  /* Driver only, firmware handles it like UPLOAD_FILE_SID */
 #define USBSID_UPLOAD_FILE_SID           0x01  /* Driver only, firmware defaults to PSID/RSID file */
 #define USBSID_UPLOAD_FILE_PRG           0x02  /* C64 PRG/P00 file */
+#define USBSID_UPLOAD_FLAG_APP           0x80  /* OR with FILE_PRG: C64 application with Datel MIDI */
 
 /* SID stream vendor interface, present if US_FEATURES reports USBSID_FEATURE_SIDSTREAM */
 #define USBSID_STREAM_ITF_NUM               7  /* Vendor interface number */

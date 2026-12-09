@@ -1900,7 +1900,14 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       maxplaytime = 300000; /* Reset max playtime on upload back to 5 minutes in milliseconds */
       receiving_sidfile = true;
       sidbytes_received = 0;
-      is_prg = ((buffer[1] == UPLOAD_FILE_PRG) ? true : false);
+      /* Free emulator before upload buffer is reused */
+      if (prg_app_running
+        || ((buffer[1] == (UPLOAD_FILE_PRG | USBSID_UPLOAD_FLAG_APP))
+          && (emulator_running || starting_emulator))) {
+        emulator_command(EMULATOR_STOP, -1);
+      }
+      is_prg_app = (buffer[1] == (UPLOAD_FILE_PRG | USBSID_UPLOAD_FLAG_APP));
+      is_prg = (is_prg_app || (buffer[1] == UPLOAD_FILE_PRG));
       usplayer_upload_start();
       break;
     case UPLOAD_SID_DATA:
@@ -1928,11 +1935,15 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
        * tracks the real count itself as bytes stream in, which is more
        * honest than this announced value ever was (see the removed "these
        * are never the same size" note this replaces). The command is still
-       * accepted to keep the upload sequence on the wire unchanged. The value
-       * itself goes nowhere. */
+       * accepted to keep the upload sequence on the wire unchanged. Only
+       * application uploads use it. */
       usCFG("UPLOAD_SID_SIZE\n");
-      usDBG("Received file size announcement: %u (no longer used)\n",
+      usDBG("Received file size announcement: %u\n",
         (unsigned)(buffer[1]<<8|buffer[2]));
+      /* Cut zero padding of last DATA packet off an application */
+      if (is_prg_app) {
+        usplayer_upload_trim((size_t)(buffer[1]<<8|buffer[2]), UPLOAD_PAYLOAD_SIZE);
+      }
       break;
     case UPLOAD_SID_PLAYTIME:
       usCFG("UPLOAD_SID_PLAYTIME\n");
@@ -1942,6 +1953,7 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       usCFG("SID_PLAYER_TUNE %d\n", buffer[1]);
       tuneno = buffer[2]; /* Should be 0 if not supplied */
       usCFG("Subtune %d\n", tuneno);
+      if (prg_app_running) emulator_command(EMULATOR_STOP, -1); /* Reload */
       unmute_sid(); /* Must unmute before play start or some tunes will be silent */
       sidplayer_init = true;
       break;
@@ -1954,6 +1966,7 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       break;
     case SID_PLAYER_STOP:
       usCFG("SID_PLAYER_STOP\n");
+      if (prg_app_running) emulator_command(EMULATOR_STOP, -1);
       if (sidplayer_playing) {
         maxplaytime = 300000; /* Reset max playtime on play stop back to 5 minutes in milliseconds */
         sidplayer_stop = true;

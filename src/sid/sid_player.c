@@ -45,6 +45,9 @@ volatile bool sidplayer_next = false;
 volatile bool sidplayer_prev = false;
 volatile char tuneno = 0;
 volatile bool is_prg = false; /* Default to SID file */
+volatile bool is_prg_app = false;      /* Upload carries USBSID_UPLOAD_FLAG_APP */
+volatile bool prg_app_running = false; /* Uploaded application owns emulator */
+volatile bool prg_app_stop = false;    /* Stop request, handled on core1 */
 volatile uint32_t playtime = 0;
 volatile uint32_t maxplaytime = 300000; /* 5 minutes in milliseconds */
 /* C64 MIDI apps (Cynthcart, SID SYNTH), via USBSID-Player's MC68B50 ACIA */

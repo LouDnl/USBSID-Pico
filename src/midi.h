@@ -99,6 +99,10 @@ enum {
   EMULATOR_RESTART = 2,
 };
 void emulator_command(uint8_t op, int app);
+/* Hand emulator to uploaded application, call before its boot */
+void emulator_upload_begin(void);
+/* Tear down uploaded application, core1 only */
+void emulator_upload_end(void);
 #endif /* ONBOARD_EMULATOR */
 
 /* Global MIDI CC values defaults (defined in midi.c) */

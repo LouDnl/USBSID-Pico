@@ -145,14 +145,20 @@ static void emulator_queue_drain(void)
  * @brief Forward the current MIDI stream buffer to the C64 MIDI app queue
  *
  * Pushes every byte of `midimachine.streambuffer` (up to `midimachine.index`)
- * onto c64midi_queue, blocking if the queue is full.
+ * onto c64midi_queue, blocking if the queue is full. An uploaded application
+ * drops bytes on a full queue instead.
  */
 static inline void handle_emulater_data(void)
 {
   for (size_t e = 0; e < midimachine.index; e++) {
     c64midi_queue_entry_t cq_entry;
     cq_entry.data = midimachine.streambuffer[e];
-    queue_add_blocking(&c64midi_queue, &cq_entry);
+    if (prg_app_running) {
+      /* Program may never read MIDI, never block core0 */
+      (void)queue_try_add(&c64midi_queue, &cq_entry);
+    } else {
+      queue_add_blocking(&c64midi_queue, &cq_entry);
+    }
   }
   return;
 }
@@ -171,10 +177,27 @@ static inline void emulator_enable(void)
 }
 
 /**
+ * @brief Ask core1 to stop uploaded application and wait until done
+ */
+static void emulator_upload_request_stop(void)
+{
+  usMIDI("[EMULATOR] Stopping uploaded application\n");
+  prg_app_stop = true;
+  const absolute_time_t until = make_timeout_time_ms(10000); /* Covers a boot */
+  while (prg_app_stop && !time_reached(until)) tight_loop_contents();
+  if (prg_app_stop) usERR("[EMULATOR] No stop from core1\n");
+  return;
+}
+
+/**
  * @brief Stop the C64 MIDI app and reset the SID
  */
 static void emulator_disable(void)
 {
+  if (prg_app_running) {
+    emulator_upload_request_stop();
+    return;
+  }
   usMIDI("[EMULATOR] Stopping '%s'\n", embedded_c64app_str(usbsid_config.Midi.emulator_app));
   emulator_running = false;
   stopping_emulator = true;
@@ -182,6 +205,37 @@ static void emulator_disable(void)
   offload_ledrunner = false;
   emulator_queue_drain();
   reset_sid_registers();
+  return;
+}
+
+/**
+ * @brief Hand emulator to an uploaded application, call before its boot
+ */
+void emulator_upload_begin(void)
+{
+  usMIDI("[EMULATOR] Booting uploaded application\n");
+  emulator_queue_drain();
+  starting_emulator = false;
+  prg_app_stop = false;
+  prg_app_running = true; /* Set first, core0 reads both */
+  emulator_running = true;
+  return;
+}
+
+/**
+ * @brief Tear down uploaded application, core1 only
+ */
+void emulator_upload_end(void)
+{
+  sidplayer_start = false; /* Drop late SID_PLAYER_START */
+  emulator_running = false;
+  stop_c64app();
+  prg_app_running = false;
+  offload_ledrunner = false;
+  emulator_queue_drain();
+  reset_sid_registers();
+  usMIDI("[EMULATOR] Uploaded application stopped\n");
+  prg_app_stop = false;    /* Clear last, core0 waits on it */
   return;
 }
 
@@ -403,7 +457,8 @@ uint32_t midi_clock_total_pulses(void)
  * to its length.
  * Emulator interception stays on core0: CC 117-119 enable/disable/reset the
  * embedded C64 MIDI app (Cynthcart or SID SYNTH) and a running app gets every
- * other message. A regular MIDI message is queued for midi_engine_task() on
+ * other message. An uploaded application gets every message, CC 117-119
+ * included. A regular MIDI message is queued for midi_engine_task() on
  * core1, gated by usbsid_config.Midi.enabled.
  * A disabled MIDI path never fills a queue nothing drains.
  */
@@ -413,12 +468,13 @@ static inline void dispatch_complete_message(void)
   dtype = midi; /* Set data type to midi */
 
   #if defined(ONBOARD_EMULATOR)
-  if (((midimachine.streambuffer[0] & 0xF0) == 0xB0) /* Control mode change */
+  if (!prg_app_running
+    && ((midimachine.streambuffer[0] & 0xF0) == 0xB0) /* Control mode change */
     && (midimachine.streambuffer[1] >= midi_ccvalues_defaults.CC_CEN)
     && (midimachine.streambuffer[1] <= midi_ccvalues_defaults.CC_CRE)) {
       handle_emulator_cc();
   } else
-  if (emulator_running) { /* Cynthcart or SID SYNTH, yeah baby yeah! */
+  if (emulator_running) { /* Cynthcart, SID SYNTH or upload, yeah baby yeah! */
     handle_emulater_data();
   } else {
   #endif

@@ -43,6 +43,7 @@ extern volatile bool
   sidplayer_prev;
 extern volatile char tuneno;
 extern volatile bool is_prg;
+extern volatile bool is_prg_app, prg_app_running, prg_app_stop; /* Uploaded application */
 extern volatile uint32_t playtime, maxplaytime;
 /* Cynthcart & SID SYNTH */
 extern volatile bool

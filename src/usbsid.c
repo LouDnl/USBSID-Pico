@@ -1245,12 +1245,25 @@ void __us_noreturn core1_loop(void)
       sidplayer_start = false;
       sidplayer_playing = false;
       offload_ledrunner = true;
-      if (is_prg) {
-        usplayer_upload_finish_prg(false); /* Load PRG without auto looping */
+      if __us_unlikely(is_prg_app) {
+        emulator_upload_begin(); /* Accept stop requests during boot */
+        if (start_c64app_upload()) {
+          usMIDI("[EMULATOR] Uploaded application started\n");
+        } else {
+          usERR("[EMULATOR] Uploaded application failed to load\n");
+          prg_app_stop = true;
+        }
       } else {
-        usplayer_upload_finish_tune(tuneno);
+        if (is_prg) {
+          usplayer_upload_finish_prg(false); /* Load PRG without auto looping */
+        } else {
+          usplayer_upload_finish_tune(tuneno);
+        }
+        sidplayer_start = true;
       }
-      sidplayer_start = true;
+    }
+    if __us_unlikely(prg_app_stop) {
+      emulator_upload_end(); /* Core0 requests, core1 tears down */
     }
     if (sidplayer_start  && !emulator_running) {
       sidplayer_init = false;
