@@ -13,6 +13,8 @@ Please supply atleast 1 option!
   sidfile.sid: send sidfile.sid to USBSID-Pico to start play
   sidtune.prg: send sidtune.prg to USBSID-Pico to start play (psid64 preferred!)
   -sid -: to read _SID_ file data from stdin instead of sidfile.sid (PRG not supported yet!)
+  -app: run a .prg/.p00 as C64 application with Datel MIDI ($DE04-$DE07), SIDs at $D400/20/40/60, no play time limit
+        (onboard emulator firmware with application support, older firmware stays silent)
   -t N: provide subtune number together with sid to set subtune (defaults to 1))
   -f: Force play on second SID / socket (depends on USBSID-Pico configuration)
   -stop: stop play
@@ -27,6 +29,9 @@ Play SID file from local storage
 
 Play PRG file from local storage
 ./send_sid /path/to/sidfile.prg
+
+Run a MIDI application, stop with -stop
+./send_sid /path/to/application.prg -app
 
 Play SID file directly from internet storage
 SID=Wavemode_Mainpart.sid ;\

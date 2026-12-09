@@ -348,6 +348,8 @@ void print_help(void)
   fprintf(stdout, "  sidfile.sid: send sidfile.sid to USBSID-Pico to start play\n");
   fprintf(stdout, "  sidtune.prg: send sidtune.prg to USBSID-Pico to start play (psid64 preferred!)\n");
   fprintf(stdout, "  -sid -: to read _SID_ file data from stdin instead of sidfile.sid (PRG not supported yet!)\n");
+  fprintf(stdout, "  -app: run a .prg/.p00 as C64 application with Datel MIDI ($DE04-$DE07), SIDs at $D400/20/40/60, no play time limit\n");
+  fprintf(stdout, "        (onboard emulator firmware with application support, older firmware stays silent)\n");
   fprintf(stdout, "  -t N: provide subtune number together with sid to set subtune (defaults to 1))\n");
   fprintf(stdout, "  -f: Force play on second SID / socket (depends on USBSID-Pico configuration)\n");
   fprintf(stdout, "  -stop: stop play\n");
@@ -364,6 +366,9 @@ void print_help(void)
   fprintf(stdout, "\n");
   fprintf(stdout, "Play PRG file from local storage\n");
   fprintf(stdout, "./send_sid /path/to/sidfile.prg\n");
+  fprintf(stdout, "\n");
+  fprintf(stdout, "Run a MIDI application, stop with -stop\n");
+  fprintf(stdout, "./send_sid /path/to/application.prg -app\n");
   fprintf(stdout, "\n");
   fprintf(stdout, "Play SID file directly from internet storage\n");
   fprintf(stdout, "SID=Wavemode_Mainpart.sid ;\\\n");
@@ -402,6 +407,7 @@ int main(int argc, char* argv[])
   bool forcetwo = false;
   bool sidfile = false;
   bool prgfile = false;
+  bool appmode = false;
   uint32_t songlenth = 0;
 
   if (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help") || !strcmp(argv[1], "-") || !strcmp(argv[1], "--")) {
@@ -433,6 +439,8 @@ int main(int argc, char* argv[])
   for(int a = 1; a < argc; a++) {
     if (!strcmp(argv[a], "-f")) {
       forcetwo = true;
+    } else if (!strcmp(argv[a], "-app")) {
+      appmode = true;
     } else if (!strcmp(argv[a], "--songlengths") && a + 1 < argc) {
       songlengths_path = argv[a+1];
     } else if((!strcmp(argv[a], "-t") || !strcmp(argv[a], "t")) && a + 1 < argc) {
@@ -461,6 +469,10 @@ int main(int argc, char* argv[])
         fprintf(stderr, "Failed to open input file: %s\n",ext);
         goto exit;
       }
+      if (appmode && !prgfile) {
+        fprintf(stderr, "-app works with .prg and .p00 files only\n");
+        goto exit;
+      }
       {
         fprintf(stdout, "Sending: %s\n",filename);
         input_f = fopen(filename, "rb");
@@ -470,19 +482,26 @@ int main(int argc, char* argv[])
         }
       }
       {
-        songlenth = find_songlenth_db(sidfile, tune_no, filename, songlengths_path);
+        /* Application has no song length */
+        songlenth = appmode ? 0 : find_songlenth_db(sidfile, tune_no, filename, songlengths_path);
       }
       {
         fprintf(stdout, "Stopping current playback, if any!\n");
         player_command(USBSID_PLAYER_STOP);
       }
-      if (!send_sid((input_f ? input_f : stdin), (sidfile ? USBSID_UPLOAD_FILE_SID : prgfile ? USBSID_UPLOAD_FILE_PRG : USBSID_UPLOAD_FILE_STDIN))) {
+      int filetype = (sidfile ? USBSID_UPLOAD_FILE_SID : prgfile ? USBSID_UPLOAD_FILE_PRG : USBSID_UPLOAD_FILE_STDIN);
+      if (appmode) filetype |= USBSID_UPLOAD_FLAG_APP;
+      if (!send_sid((input_f ? input_f : stdin), filetype)) {
         goto exit;
       }
       sentfile = true;
     }
 
     if(!strcmp(argv[arg], "-sid") || !strcmp(argv[arg], "sid")) { /* Receive from stdin */
+      if (appmode) {
+        fprintf(stderr, "-app works with .prg and .p00 files only\n");
+        goto exit;
+      }
       fprintf(stdout, "Sending from stdin\n");
       {
         fprintf(stdout, "Stopping current playback, if any!\n");
