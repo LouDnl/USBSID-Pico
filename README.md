@@ -242,6 +242,7 @@ It opens on its `Player` tab in software playback mode, select a board `Mode` be
 The firmware is still in development so features might change, be added or removed.
 - By default both sockets are enabled and the configuration is set to 2 SID's.
 - Custom CDC protocol for playing SID files or usage with emulators
+  - Cycled write delay value N takes N + 1 PHI2 cycles: USB hosts send write spacing minus 1. NSD clients send spacing unchanged, firmware subtracts
 - WebUSB support using the same CDC protocol for WebUSB supporting players
   - Play SID files in your browser via [Deepsid](https://deepsid.chordian.net/) by Chordian
   - Play SID files in your browser via [C64jukebox](https://haendel.ddns.net:8443/static/c64jukebox.vue) by Kenchis
