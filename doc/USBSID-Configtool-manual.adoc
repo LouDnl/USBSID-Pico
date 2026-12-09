@@ -265,7 +265,7 @@ ARM2SID has these settings per channel, and shows emulation mode, FM frequency r
 ==== SIDKick-pico
 image:images/configtool/screen-skpico.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-skpico.png",width="600"] +
 
-Per SID digiboost and volume, plus panning, balance and digi detect. Types, clock speed and register read are read only. Ultimate64 firmware adds SFX/FM volume and SID 2 off or pseudo stereo, and offers no FMOpl type. Changes are live in chip RAM, `SYNC CHIPS TO BOARD` stores them in chip flash.
+Per SID digiboost and volume, plus panning, balance and digi detect. Types, the SID 2 io line, clock speed and register read are read only. The SID 2 io line is read from the chip on the regular firmware (`A5` after the board sets a SID type) and shows a fixed `A5` on the Ultimate64 firmware, which has no such setting. Ultimate64 firmware adds SFX/FM volume and SID 2 off or pseudo stereo, and offers no FMOpl type. Changes are live in chip RAM, `SYNC CHIPS TO BOARD` stores them in chip flash.
 
 ==== SIDEmu
 image:images/configtool/screen-sidemu.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-sidemu.png",width="600"] +
@@ -283,6 +283,7 @@ image:images/configtool/screen-sidtests.png[link="https://github.com/LouDnl/USBS
 * `START AUTO DETECT`: full chip and SID type detection on both sockets, saved and applied without reboot.
 * `DETECT SIDS` and `DETECT CLONES`: run one detection on its own. Results are set in the configuration without being applied, and are printed on a UART debug port.
 * `TEST SID 1` to `TEST SID 4` and `TEST ALL`: audio tests of waveform and filter combinations. Tests can run for a long time, `STOP TESTS` interrupts them.
+* `TEST TONE`: plays one second of a single waveform (pulse, sawtooth, triangle or noise) on the selected SID, at 440 Hz for the tuned waveforms and 2000 Hz for noise. Volume is set on before the tone and back to zero after it, also when a write fails. Only SIDs present in the configuration are listed. The Configtool gets no status from `TEST SID n` and `TEST ALL`, so use `STOP TESTS` and wait for them to end before playing a tone, or both write to the same SID.
 
 === Debug screen
 image:images/configtool/screen-debug.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-debug.png",width="600"] +
