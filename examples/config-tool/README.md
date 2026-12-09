@@ -225,10 +225,11 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -mrs,     --midi-reset-state  : Reset the MIDI config to defaults and erase all saved MIDI config slots
 ¹ -sapp N,  --set-c64-app N     : Set and save the embedded C64 MIDI app (embedded emulator only!)
                                   0: Cynthcart, 1: SID SYNTH
-¹ -startapp,   --start-c64-app  : Start the configured C64 MIDI app (embedded emulator only!)
+¹ -startapp [N], --start-c64-app: Start the configured C64 MIDI app (embedded emulator only!)
+                                  With N: stop a running app and start app N without saving
 ¹ -stopapp,    --stop-c64-app   : Stop the configured C64 MIDI app (embedded emulator only!)
 ¹ -restartapp, --restart-c64-app: Restart the configured C64 MIDI app (embedded emulator only!)
-  Combine:                        `cfg_usbsid -sapp 1 -mss -startapp`
+  Combine:                        `cfg_usbsid -startapp 1`
 --[OTHER]---------------------------------------------------------------------------------------------------------------
 ¹ -d,       --debug             : Enable debug prints
   -configr N                    : Read back N bytes from a write config command, use _before_ `-config`

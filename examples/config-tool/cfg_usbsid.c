@@ -2562,10 +2562,11 @@ void print_help_midi(void)
   printf("¹ -mrs,     --midi-reset-state  : Reset the MIDI config to defaults and erase all saved MIDI config slots\n");
   printf("¹ -sapp N,  --set-c64-app N     : Set and save the embedded C64 MIDI app (embedded emulator only!)\n");
   printf("                                  0: %s, 1: %s\n", c64_midiapps[0], c64_midiapps[1]);
-  printf("¹ -startapp,   --start-c64-app  : Start the configured C64 MIDI app (embedded emulator only!)\n");
+  printf("¹ -startapp [N], --start-c64-app: Start the configured C64 MIDI app (embedded emulator only!)\n");
+  printf("                                  With N: stop a running app and start app N without saving\n");
   printf("¹ -stopapp,    --stop-c64-app   : Stop the configured C64 MIDI app (embedded emulator only!)\n");
   printf("¹ -restartapp, --restart-c64-app: Restart the configured C64 MIDI app (embedded emulator only!)\n");
-  printf("  Combine:                        `cfg_usbsid -sapp 1 -mss -startapp`\n");
+  printf("  Combine:                        `cfg_usbsid -startapp 1`\n");
 
   return;
 }
@@ -2986,8 +2987,25 @@ void config_usbsidpico(int argc, char **argv)
       continue;
     }
     if (!strcmp(argv[param_count], "-startapp") || !strcmp(argv[param_count], "--start-c64-app")) {
+      int app = -1; /* Configured app */
+      if (param_count + 1 < argc && argv[param_count + 1][0] != '-') {
+        char * end = NULL;
+        const long n = strtol(argv[++param_count], &end, 10);
+        if (end == argv[param_count] || *end != '\0' || n < 0 || n >= (long)count_of(c64_midiapps)) {
+          printf("%s is not a correct C64 MIDI app option!\n", argv[param_count]);
+          cfg_fail(CFG_EXIT_USAGE);
+          goto exit;
+        }
+        app = (int)n;
+      }
       if (!require_emulator_support()) goto exit;
-      printf("Starting C64 MIDI app\n");
+      if (app >= 0) { /* Firmware ignores START while an app runs */
+        printf("Starting C64 MIDI app '%s' without saving\n", c64_midiapps[app]);
+        write_config_command(STOP_C64_MIDIAPP, 0x0, 0x0, 0x0, 0x0);
+        write_config_command(SET_C64_MIDIAPP, app, 0x0, 0x0, 0x0);
+      } else {
+        printf("Starting C64 MIDI app\n");
+      }
       write_config_command(START_C64_MIDIAPP, 0x0, 0x0, 0x0, 0x0);
       continue;
     }
