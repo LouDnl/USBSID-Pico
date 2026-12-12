@@ -8,10 +8,10 @@
  *
  *   repo/examples/config-tool-web/usbsid-driver.js          loaded by a <script>
  *                                                           tag, index.html:16
- *   usbsid.loudai.nl/public_html/usbsid-driver.js            the same, live
- *   git.deepsid/js/handlers/usplayer/usbsid-driver.js        imported as a module
+ *   usbsid.nl/usbsid-driver.js                              the same, live
+ *   git.deepsid/js/handlers/usplayer/usbsid-driver.js       imported as a module
  *                                                           by usplayer-adapter-deepsid.js
- *   deepsid/public_html/deepsid/js/handlers/usplayer/...     the same, live
+ *   deepsid/public_html/deepsid/js/handlers/usplayer/...    the same, live
  *
  * There is deliberately no copy in `player-repo/web`: the player does not use it,
  * the hosts do, so there is no source tree that owns it. Compare the four before

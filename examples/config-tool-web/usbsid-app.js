@@ -171,7 +171,7 @@ function initTabs() {
 
     if (updatePath) history.pushState(null, '', tabPath(route.tab, route.sub));
     const canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.href = 'https://usbsid.loudai.nl' + tabPath(route.tab, route.sub);
+    if (canonical) canonical.href = 'https://usbsid.nl' + tabPath(route.tab, route.sub);
     document.title = route.sub ? BLOG_POSTS[route.sub].title : TAB_TITLES[route.tab];
     return true;
   }
@@ -2957,7 +2957,7 @@ function initFileLoading() {
        * Own server proxy uses path-based routing (no encoding) so nginx receives
        * the target URL verbatim without needing to URL-decode a query parameter. */
       const CORS_PROXIES = [
-        u => 'https://usbsid.loudai.nl/sidproxy/' + u,
+        u => 'https://usbsid.nl/sidproxy/' + u,
         u => 'https://corsproxy.io/?' + encodeURIComponent(u),
         u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
       ];
