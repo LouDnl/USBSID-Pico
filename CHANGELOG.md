@@ -247,6 +247,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - write only and lost at power off, a set reports them as unverified and `--clone-get` refuses them
   - send the four `alt-` keys in one write, keys not given are sent as off
   - document the keys in the clone chip manual
+* Add "Newest uploads" view for SID Happens to web SID library
+  - list tunes of uploads.json newest first, flat, above year folders
+  - hide entry when uploads.json is missing or unusable
 * Credit Chordian and DeepSID for SID Happens tunes on web pages
   - style links on About page to stay readable on blue background
 

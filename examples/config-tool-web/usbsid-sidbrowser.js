@@ -52,10 +52,14 @@
 
 const SidBrowser = (function () {
 
-  /* Neither is a directory on the server, so both get names no real directory
-   * can collide with. */
+  /* None of these is a directory on the server: each gets a name that no real
+   * directory can collide with. */
   const LOCAL_DIR = '★ local';
   const ALL_DIR   = '★ all';
+  const NEW_DIR   = '\u2605 newest';
+
+  /* List "Newest uploads" in this set only: it publishes uploads.json. */
+  const UPLOAD_DIR = 'SID_Happens-deepsid';
 
   /* How many rows go into the DOM at once, and how close to the bottom the
    * scroll has to get before the next batch is added. 120 rows is more than a
@@ -86,6 +90,7 @@ const SidBrowser = (function () {
   let _query   = '';
   let _current = -1;     /* index into _view of what is loaded, -1 for none */
   let _local   = [];     /* local playlist entries, see setLocalFiles() */
+  let _newest  = null;   /* upload list as a directory, see loadNewest() */
   let _all     = null;   /* every tune, flat, built once for searching */
   let _ready   = false;
   let _searchTimer = 0;
@@ -228,6 +233,54 @@ const SidBrowser = (function () {
     }
   }
 
+  /**
+   * Load uploads.json as one flat directory. Treat it as optional: leave
+   * `_newest` null on a missing, broken or unmatched list.
+   */
+  async function loadNewest() {
+    if (!_tree.kids.has(UPLOAD_DIR)) return;
+    const base = (typeof SID_PATH === 'string') ? SID_PATH : 'SID/';
+    try {
+      const resp = await fetch(base + UPLOAD_DIR + '/uploads.json');
+      if (!resp.ok) return;
+      const list = (await resp.json()).files;
+
+      const byPath = new Map();
+      for (const d of _dirs) {
+        if (d.dir !== UPLOAD_DIR && !d.dir.startsWith(UPLOAD_DIR + '/')) continue;
+        for (const g of d.groups) for (const f of g.files) byPath.set(f.p, f);
+      }
+
+      /* Keep file order: newest first. */
+      const files = [];
+      for (const u of list) {
+        const e = u && byPath.get(u.path);
+        if (!e) continue;
+        byPath.delete(u.path);
+        files.push(e);
+      }
+      if (!files.length) return;
+
+      /* Use one group: no heading, no filter buttons. */
+      _newest = {
+        dir: NEW_DIR,
+        count: files.length,
+        groups: [{ type: '', count: files.length, files }],
+      };
+    } catch (_) { /* no entry */ }
+  }
+
+  /** Add entry after load. Drop a restored view when no list exists. */
+  async function addNewest() {
+    await loadNewest();
+    const waiting = (_openDir === NEW_DIR);
+    if (waiting && !_newest) _openDir = UPLOAD_DIR;
+    else if (!waiting && !(_newest && _path.join('/') === UPLOAD_DIR)) return;
+    renderDirPane();
+    /* Redraw tunes only on change: a redraw resets scroll and shuffle. */
+    if (waiting && !_query) renderFilePane();
+  }
+
   /* ---------------------------------------------------------------- tree -- */
 
   /**
@@ -332,6 +385,7 @@ const SidBrowser = (function () {
   function dirByName(name) {
     if (name === ALL_DIR) return allDir();
     if (name === LOCAL_DIR) return localDir();
+    if (name === NEW_DIR) return _newest;
     return (_byDir && _byDir.get(name)) || null;
   }
 
@@ -367,12 +421,16 @@ const SidBrowser = (function () {
     if (!pane) return;
 
     const node = nodeAt(_path);
-    const kids = childrenOf(node);
+    /* Treat open "Newest uploads" as a leaf below UPLOAD_DIR. */
+    const newest = (_openDir === NEW_DIR);
+    const kids = newest ? [] : childrenOf(node);
     pane.innerHTML = '';
 
     /* Where we are, and a way back to the top. */
     if (crumb) {
-      crumb.textContent = _path.length ? ('/' + _path.join('/')) : '';
+      crumb.textContent = _path.length
+        ? '/' + _path.join('/') + (newest ? '/Newest uploads' : '')
+        : '';
       crumb.style.display = _path.length ? '' : 'none';
     }
 
@@ -395,10 +453,16 @@ const SidBrowser = (function () {
     /* This directory's own tunes, when it has any as well as children. Without
      * a row of its own they would be unreachable from a node that also has
      * subdirectories. */
-    if (node.own > 0 && _path.length) {
+    if (node.own > 0 && _path.length && !newest) {
       const full = node.full;
       pane.appendChild(dirRow('. this directory', node.own, () => openDir(full),
                               _openDir === full ? 'sid-dir-open' : ''));
+    }
+
+    if (_newest && node.full === UPLOAD_DIR) {
+      pane.appendChild(dirRow('Newest uploads', _newest.count,
+                              () => openDir(NEW_DIR),
+                              newest ? 'sid-dir-open' : ''));
     }
 
     for (const kid of kids) {
@@ -590,8 +654,8 @@ const SidBrowser = (function () {
     if (!d) {
       const none = document.createElement('div');
       none.className = 'sid-empty';
-      none.textContent = _path.length || _dirs.length
-        ? 'Choose a directory'
+      none.textContent = (_openDir === NEW_DIR) ? 'Loading'
+        : (_path.length || _dirs.length) ? 'Choose a directory'
         : 'No library';
       pane.appendChild(none);
       if (count) count.textContent = '';
@@ -700,7 +764,8 @@ const SidBrowser = (function () {
   }
 
   function leaveDir() {
-    _path = _path.slice(0, -1);
+    /* Keep _path for "Newest uploads": it already names the parent. */
+    if (_openDir !== NEW_DIR) _path = _path.slice(0, -1);
     _group = null;
     clearSearchBox();
     const node = nodeAt(_path);
@@ -716,7 +781,9 @@ const SidBrowser = (function () {
      * empty list and no obvious reason for it. */
     _group = null;
     clearSearchBox();
-    if (name !== ALL_DIR && name !== LOCAL_DIR) {
+    if (name === NEW_DIR) {
+      _path = [UPLOAD_DIR];
+    } else if (name !== ALL_DIR && name !== LOCAL_DIR) {
       _path = name.split('/').filter(Boolean);
     }
     remember();
@@ -912,7 +979,10 @@ const SidBrowser = (function () {
     } catch (_) {}
     /* "all" by default: it is the view that needs no decision from someone who
      * has just arrived, and the filter buttons work from it. */
-    if (savedDir && (savedDir === ALL_DIR || _byDir.has(savedDir))) {
+    if (savedDir === NEW_DIR && _tree.kids.has(UPLOAD_DIR)) {
+      _openDir = NEW_DIR;
+      _path = [UPLOAD_DIR];
+    } else if (savedDir && (savedDir === ALL_DIR || _byDir.has(savedDir))) {
       _openDir = savedDir;
       _path = (savedDir === ALL_DIR)
             ? (savedPath ? savedPath.split('/').filter(Boolean) : [])
@@ -950,6 +1020,8 @@ const SidBrowser = (function () {
     paintShuffle();
 
     render();
+    /* Do not await: library works without it. */
+    addNewest();
   }
 
   return {
