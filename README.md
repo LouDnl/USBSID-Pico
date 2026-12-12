@@ -235,7 +235,7 @@ Downloads are available in the [releases](https://github.com/LouDnl/USBSID-Confi
 Make sure you read the [Firmware manual](doc/USBSID-Pico-firmware-manual.adoc) for more information on how to set up your board!  
 
 #### Testing your board
-You can test your board with WebUSB and ASID on the same site as its web configuration tool: [USBSID web configuration tool](https://usbsid.loudai.nl/) (requires a Chrome based browser, Firefox 151 and up works with Web Serial).  
+You can test your board with WebUSB and ASID on the same site as its web configuration tool: [USBSID web configuration tool](https://usbsid.nl/) (requires a Chrome based browser, Firefox 151 and up works with Web Serial).  
 It opens on its `Player` tab in software playback mode, select a board `Mode` before connecting.  
 
 ### Firmware features

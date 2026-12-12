@@ -30,7 +30,7 @@ _In active development_ +
 include::drivers.adoc[]
 
 === Test and configure
-After setting up your linux udev rules or Windows driver check, configure and test your board on the https://usbsid.loudai.nl/[USBSID] config tool website +
+After setting up your linux udev rules or Windows driver check, configure and test your board on the https://usbsid.nl/[USBSID] config tool website +
 This website opens on its `Player` tab in software playback mode `USBSID-Player (ResidFp)`. Select `WebUSB (USBSID-Player)` or `Web Serial (USBSID-Player)` as `Mode` and click `CONNECT` to reach your board, a `Config` tab shows from then on. Without such a mode a direct link to `/config` opens `Player`. +
 image:images/software/usbsid-config-connect.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/usbsid-config-connect.png",width="400"]
 image:images/software/usbsid-config-checkversion.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/usbsid-config-checkversion.png",width="400"] +

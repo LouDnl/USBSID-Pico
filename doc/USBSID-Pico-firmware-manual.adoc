@@ -103,7 +103,7 @@ With the cable already plugged into your computer and Pico and seated on your bo
 
 or
 
-- Go to the config webpage (https://usbsid.loudai.nl/) with a Chrome based browser
+- Go to the config webpage (https://usbsid.nl/) with a Chrome based browser
 - Select `WebUSB (USBSID-Player)` as `Mode` in the `Emulator` box
 - Click on `CONNECT` and select your board
 - Click on `Config` to open the configuration tab
@@ -144,7 +144,7 @@ https://github.com/LouDnl/USBSID-Pico/blob/master/examples/config-tool/libusb-1.
 https://github.com/LouDnl/USBSID-Pico/blob/master/examples/config-tool/libwinpthread-1.dll[Download DLL 2]
 
 === Configuration web page (for webusb or web serial capable browsers)
-https://usbsid.loudai.nl/[USBSID web configuration tool] (requires a Chrome based browser, Firefox 151 and up works with Web Serial). +
+https://usbsid.nl/[USBSID web configuration tool] (requires a Chrome based browser, Firefox 151 and up works with Web Serial). +
 This website opens on its `Player` tab with `USBSID-Player (ResidFp)` selected as `Mode`, which plays in software without a board. +
 `Config` and `Registers` tabs only show after selecting `WebUSB (USBSID-Player)` or `Web Serial (USBSID-Player)` as `Mode`, `SendSID (onboard USBSID-Player)` shows only `Config`. +
 Until such a mode is selected a direct link to `/config` or `/regs` opens `Player`. Your browser remembers a selected mode. +
@@ -550,6 +550,23 @@ On a Pico W this has the following consequences:
 * demanding tunes with many writes per frame can skip
 * a poor WiFi connection makes tunes skip
 * a packet with a payload over 1024 bytes is answered with `ERROR` and discarded as a whole, nothing of it is played. Set the packet size of a client to 1024 bytes or less
+
+Write batch sizes for a client with adjustable settings:
+
+[cols="2,2,2"]
+|===
+|Client setting |Pico 2 W and Pico 2 USB network (RP2350) |Pico W (RP2040)
+
+|Largest packet payload
+|16384 bytes
+|1020 bytes
+
+|Batch length
+|45000 C64 cycles
+|4096 C64 cycles
+|===
+
+A client that picks RP2350 sizes for every USBSID-Pico needs Pico W values set by hand.
 
 A Pico 2 W is recommended for NSD over WiFi.
 
