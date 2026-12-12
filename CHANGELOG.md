@@ -247,6 +247,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - write only and lost at power off, a set reports them as unverified and `--clone-get` refuses them
   - send the four `alt-` keys in one write, keys not given are sent as off
   - document the keys in the clone chip manual
+* Credit Chordian and DeepSID for SID Happens tunes on web pages
+  - style links on About page to stay readable on blue background
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers

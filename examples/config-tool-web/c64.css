@@ -612,6 +612,8 @@ input[type=range].c64-range::-moz-range-thumb {
 }
 #c64-footer a { color: var(--c64-cyan); text-decoration: none; }
 #c64-footer a:hover { color: var(--c64-white); }
+#panel-about a { color: var(--c64-cyan); }
+#panel-about a:hover { color: var(--c64-white); }
 
 /* Utility / misc */
 .c64-hidden { display: none !important; }
