@@ -1280,7 +1280,8 @@ export class USPlayerAdapter {
     const due = _now() + Math.max(0, Number(p.leadMs) || 0);
     this._regQueue.push({ due, regs: p.regs, ciaLatch: p.ciaLatch | 0,
                           mem: p.mem, memPages: p.memPages,
-                          scope: p.scope, scopeVoices: p.scopeVoices | 0 });
+                          scope: p.scope, scopeVoices: p.scopeVoices | 0,
+                          scopeOut: p.scopeOut });
     /* Bound the queue */
     if (this._regQueue.length > 256) this._applyRegisters(this._regQueue.shift());
   }
@@ -1309,7 +1310,7 @@ export class USPlayerAdapter {
       this._anyDirty = true;
     }
     this._workerCiaLatch = e.ciaLatch;
-    if (e.scope && e.scopeVoices > 0) this._scopeAppend(e.scope, e.scopeVoices, e.due);
+    if (e.scope && e.scopeVoices > 0) this._scopeAppend(e.scope, e.scopeVoices, e.due, e.scopeOut);
     if (e.mem && e.memPages) {
       const pages = e.memPages;
       for (let k = 0; k < pages.length; k++) {

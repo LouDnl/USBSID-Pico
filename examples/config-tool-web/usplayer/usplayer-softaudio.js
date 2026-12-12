@@ -47,6 +47,9 @@ class SoftAudio {
      * _scopeEnd = frames appended, _scopeDue and _scopeChunk = audible time and size of the latest report */
     this._scopeWanted = false;
     this._scopeRing = [];
+    /* Output rings 'left', 'right' and 'fm', same frame positions as voice rings */
+    this._scopeOut = {};
+    this._scopeChannels = 1;
     this._scopeEnd = 0;
     this._scopeDue = 0;
     this._scopeChunk = 0;
@@ -137,13 +140,14 @@ class SoftAudio {
   /**
    * Fill out with the latest scope samples of one voice, up to the audible point
    * Returns false when there is no data for the voice
+   * Output traces read same way
    *
-   * @param {number} voice      0-based, chip 1 voices 1-3 first
+   * @param {number|string} voice  0-based, chip 1 voices 1-3 first, or id from scopeOutputs()
    * @param {Float32Array} out  receives out.length samples, -1 to 1, oldest first
    */
   scopeData(voice, out) {
     this._drainRegisters();
-    const ring = this._scopeRing[voice];
+    const ring = typeof voice === 'number' ? this._scopeRing[voice] : this._scopeOut[voice];
     if (!ring) return false;
     /* Walk through the latest report at the audio rate, due when its last frame is heard */
     const elapsed = Math.floor((_now() - this._scopeDue) * this.scopeRate() / 1000);
@@ -158,18 +162,43 @@ class SoftAudio {
   }
 
   /**
+   * Output traces besides voices: FM/OPL once tune uses it, then total output
+   * Left and right only with stereo panning on, both carry same mix otherwise
+   *
+   * @returns {{id: string, label: string}[]}
+   */
+  scopeOutputs() {
+    this._drainRegisters();
+    const list = this._scopeOut.fm ? [{ id: 'fm', label: 'FM/OPL' }] : [];
+    if (this._scopeChannels === 2 && this._panning && this._panning.stereo) {
+      list.push({ id: 'left', label: 'Output L' }, { id: 'right', label: 'Output R' });
+    } else {
+      list.push({ id: 'left', label: 'Output' });
+    }
+    return list;
+  }
+
+  /**
    * Append the scope frames of one report to the voice rings
    *
    * @param {Int16Array} data  frames * voices values, interleaved by frame
    * @param {number} voices    values per frame
    * @param {number} due       when the last frame is heard, _now() ms
+   * @param {object} [out]     { mix, channels, fm } of same frames
    */
-  _scopeAppend(data, voices, due) {
+  _scopeAppend(data, voices, due, out) {
     if (this._scopeRing.length !== voices) {
       this._scopeRing = Array.from({ length: voices }, () => new Float32Array(SCOPE_RING));
+      this._scopeOut = {};
       this._scopeEnd = 0;
     }
     const frames = (data.length / voices) | 0;
+    const mix = out ? out.mix : null;
+    const channels = (out && out.channels) || 1;
+    if (out) this._scopeChannels = channels;
+    this._scopeAppendOutput('left', mix, channels, 0, frames);
+    this._scopeAppendOutput('right', channels === 2 ? mix : null, channels, 1, frames);
+    this._scopeAppendOutput('fm', out ? out.fm : null, 1, 0, frames);
     for (let v = 0; v < voices; v++) {
       const ring = this._scopeRing[v];
       for (let f = 0, k = v; f < frames; f++, k += voices) {
@@ -181,9 +210,23 @@ class SoftAudio {
     this._scopeChunk = frames;
   }
 
+  /* Append one output trace ahead of _scopeEnd update, ring built on first data, zeros without data
+   * Same scale as voice rings */
+  _scopeAppendOutput(id, data, step, first, frames) {
+    let ring = this._scopeOut[id];
+    if (!ring) {
+      if (!data) return;
+      ring = this._scopeOut[id] = new Float32Array(SCOPE_RING);
+    }
+    for (let f = 0, k = first; f < frames; f++, k += step) {
+      ring[(this._scopeEnd + f) & (SCOPE_RING - 1)] = data ? data[k] / 32768 : 0;
+    }
+  }
+
   /* Forget the scope frames on stop, new tune or setScope(false) */
   _scopeClear() {
     this._scopeRing = [];
+    this._scopeOut = {};
     this._scopeEnd = 0;
     this._scopeChunk = 0;
   }

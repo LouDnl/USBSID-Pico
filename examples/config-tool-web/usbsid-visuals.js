@@ -1,7 +1,7 @@
 /**
  * USBSID-Pico Web Config - Visuals tab
- * USBSID-Player (ResidFp) mode only: oscilloscope per voice, reSIDfp filter
- * and stereo panning, as sub-tabs.
+ * USBSID-Player (ResidFp) mode only: oscilloscope per voice, FM/OPL and total
+ * output, reSIDfp filter and stereo panning, as sub-tabs.
  *
  * usbsid-app.js owns the tab and the mode. It calls
  * window.usbsidVisuals.attach(adapter) when it builds a player, and
@@ -59,6 +59,9 @@ const state = {
 const source = {
   scopeData: (voice, out) => !!state.adapter && state.adapter.scopeData(voice, out),
   scopeRate: () => (state.adapter ? state.adapter.scopeRate() : 48000),
+  /* Total output box shows without player too */
+  scopeOutputs: () => (state.adapter && typeof state.adapter.scopeOutputs === 'function'
+    ? state.adapter.scopeOutputs() : [{ id: 'left', label: 'Output' }]),
 };
 
 let mosaic = null;

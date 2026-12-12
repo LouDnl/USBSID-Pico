@@ -518,6 +518,10 @@ input[type=range].c64-range::-moz-range-thumb {
   display: block;
 }
 .usp-scope.usp-scope-muted { opacity: 0.3; }
+.usp-scope-output {
+  grid-column: 1 / -1;
+  cursor: default;
+}
 @media (max-width: 520px) {
   .usp-scope { height: 56px; }
 }

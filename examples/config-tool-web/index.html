@@ -461,7 +461,8 @@
          readers. The tab itself is all controls and canvases. -->
     <p class="sr-only">
       SID visuals for the in-browser reSIDfp player: a live oscilloscope of every
-      SID voice, with a column per chip for 2SID, 3SID and 4SID tunes, reSIDfp
+      SID voice, with a column per chip for 2SID, 3SID and 4SID tunes, traces of
+      FM/OPL and total audio output, reSIDfp
       filter controls (6581 filter curve and range, 8580 filter curve, combined
       waveforms) and stereo panning of multi SID tunes using the SID file format
       v5 panning layout and mode.
@@ -480,7 +481,7 @@
           <label for="scope-zoom">Zoom</label>
           <input type="range" id="scope-zoom" class="c64-range" min="1" max="5" step="1" value="3">
           <label class="visuals-check"><input type="checkbox" id="scope-sync" checked> Sync</label>
-          <span class="config-hint">Click a box to mute that voice</span>
+          <span class="config-hint">Click a voice box to mute that voice</span>
         </div>
         <div id="visuals-scope-boxes"></div>
       </div>

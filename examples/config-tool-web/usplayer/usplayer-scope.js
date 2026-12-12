@@ -3,10 +3,11 @@
  * command line playback, websites and for embedding on RP2040/RP2350.
  *
  * usplayer-scope.js
- * Oscilloscope boxes for software audio, one canvas per voice (see usplayer-softaudio.js)
+ * Oscilloscope boxes for software audio, one canvas per trace (see usplayer-softaudio.js)
  *
- * VoiceScope draws one voice
+ * VoiceScope draws one trace
  * ScopeMosaic lays out the boxes, 3 rows for one chip, a column per chip for more
+ * Output traces get full width rows below
  *
  * This file is part of USBSID-Player (https://github.com/LouDnl/USBSID-Player)
  * File author: LouD
@@ -39,7 +40,7 @@ export class VoiceScope {
   /**
    * @param {HTMLCanvasElement} canvas  where to draw
    * @param {object} source    scopeData(voice, out) and scopeRate(), the adapter
-   * @param {number} voice     0-based, chip 1 voices 1-3 first
+   * @param {number|string} voice  0-based, chip 1 voices 1-3 first, or output trace id
    */
   constructor(canvas, source, voice) {
     this.canvas = canvas;
@@ -49,6 +50,7 @@ export class VoiceScope {
     this.syncMode = true;
     this.zoom = 3;
     this.color = '#7c70da';
+    this.label = '';          /* text in corner, output traces only */
     this.data = new Float32Array(0);
   }
 
@@ -75,7 +77,10 @@ export class VoiceScope {
     const total = Math.min(16384, Math.floor(rate / 60 * (this.zoom + 1)));
     if (total <= scan) return;
     if (this.data.length !== total) this.data = new Float32Array(total);
-    if (!this.source.scopeData(this.voice, this.data)) return;
+    if (!this.source.scopeData(this.voice, this.data)) {
+      if (this.label) this.idle();
+      return;
+    }
 
     const data = this.data, shown = total - scan;
     let start = scan, min = data[scan], max = data[scan];
@@ -91,8 +96,10 @@ export class VoiceScope {
     }
 
     /* Full swing is about 1, drawn at 90% of the height */
+    /* Output traces can swing up to 2, shrink to fit box */
     const w = this.canvas.width, h = this.canvas.height;
-    const scale = h * 0.9, step = w / shown, center = h / 2;
+    const scale = h * 0.9 / (this.label ? Math.max(1, max - min) : 1);
+    const step = w / shown, center = h / 2;
     const ctx = this.ctx;
     ctx.clearRect(0, 0, w, h);
     ctx.strokeStyle = this.color;
@@ -104,6 +111,17 @@ export class VoiceScope {
       else ctx.lineTo(i * step, y);
     }
     ctx.stroke();
+    this._drawLabel();
+  }
+
+  /* Name output trace in top left corner */
+  _drawLabel() {
+    if (!this.label) return;
+    const r = window.devicePixelRatio || 1;
+    this.ctx.font = Math.round(10 * r) + 'px monospace';
+    this.ctx.textBaseline = 'top';
+    this.ctx.fillStyle = this.color;
+    this.ctx.fillText(this.label, 4 * r, 3 * r);
   }
 
   /* Draw a faded midline for a stopped or paused tune */
@@ -118,6 +136,7 @@ export class VoiceScope {
     ctx.lineTo(w, h / 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
+    this._drawLabel();
   }
 }
 
@@ -129,6 +148,7 @@ export class ScopeMosaic {
   /**
    * @param {HTMLElement} container  emptied and filled with the boxes
    * @param {object} source          the adapter, see VoiceScope
+   *                                  optional scopeOutputs() adds output boxes
    * @param {object} [opts]          { onVoiceClick(chip, voice) }, both from 1
    */
   constructor(container, source, opts = {}) {
@@ -137,6 +157,7 @@ export class ScopeMosaic {
     this.onVoiceClick = opts.onVoiceClick || null;
     this.chips = 0;
     this.scopes = [];
+    this._layoutKey = '';
     this.zoom = 3;
     this.syncMode = true;
     this.color = '#7c70da';
@@ -146,12 +167,17 @@ export class ScopeMosaic {
 
   /**
    * Lay out the boxes for a chip count if it changed
+   * Rebuild on changed output traces too
    *
    * @param {number} chips 1 to 4
    */
   layout(chips) {
     chips = Math.min(MAX_CHIPS, Math.max(1, chips | 0));
-    if (chips === this.chips) return;
+    const outputs = typeof this.source.scopeOutputs === 'function'
+      ? this.source.scopeOutputs() : [];
+    const key = chips + ':' + outputs.map((o) => o.label).join();
+    if (key === this._layoutKey) return;
+    this._layoutKey = key;
     this.chips = chips;
     this.scopes = [];
     this.container.textContent = '';
@@ -171,14 +197,28 @@ export class ScopeMosaic {
           canvas.addEventListener('click', () => this.onVoiceClick(chip, voice));
         }
         grid.appendChild(canvas);
-        const scope = new VoiceScope(canvas, this.source, (chip - 1) * 3 + voice - 1);
-        scope.setZoom(this.zoom);
-        scope.syncMode = this.syncMode;
-        scope.color = this.color;
-        this.scopes.push(scope);
+        this._addScope(canvas, (chip - 1) * 3 + voice - 1);
       }
     }
+    /* Output traces: no mute */
+    for (const out of outputs) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'usp-scope usp-scope-output';
+      canvas.title = out.label;
+      grid.appendChild(canvas);
+      this._addScope(canvas, out.id).label = out.label;
+    }
     this.container.appendChild(grid);
+  }
+
+  /* Build scope of one box with current settings */
+  _addScope(canvas, id) {
+    const scope = new VoiceScope(canvas, this.source, id);
+    scope.setZoom(this.zoom);
+    scope.syncMode = this.syncMode;
+    scope.color = this.color;
+    this.scopes.push(scope);
+    return scope;
   }
 
   /** @param {number} zoom 1 (closest) to 5 (farthest) */
@@ -207,6 +247,7 @@ export class ScopeMosaic {
    */
   showMutes(maskOf) {
     for (const s of this.scopes) {
+      if (s.label) continue;
       const chip = Number(s.canvas.dataset.chip), voice = Number(s.canvas.dataset.voice);
       const muted = (maskOf(chip) & (1 << (voice - 1))) !== 0;
       s.canvas.classList.toggle('usp-scope-muted', muted);

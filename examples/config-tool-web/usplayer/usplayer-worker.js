@@ -90,8 +90,9 @@ const SCOPE_VOICES_MAX = REG_CHIPS_MAX * 3;
 let scopeOn = false;
 let scopePtr = 0;              /* audioMax frames of scratch in the wasm heap */
 let scopeVoices = 0;           /* values per frame in scopeChunks */
-let scopeChunks = [];          /* Int16Array per audio chunk since the last report */
+let scopeChunks = [];          /* { voices, mix, fm } per audio chunk since last report */
 let scopeFrames = 0;
+let scopeFmPtr = 0;            /* audioMax frames for FM/OPL trace, 0 when wasm has none */
 
 /* Max wall clock ms of one audioFill() burst, frame cost scales with chip count
  * A long burst delays control messages (tune switch), see audioFill() */
@@ -154,8 +155,10 @@ function audioFill() {
         if (n <= 0) break;
         /* Copy, the heap view is reused and detaches when the heap grows, transferred to the audio thread */
         const chunk = new Int16Array(M.HEAPU8.buffer, audioPtr, n * audioChannels).slice();
+        /* Second copy for total output trace, chunk detaches on transfer */
+        const mix = scopeOn ? chunk.slice() : null;
         clockPort.postMessage(audioChannels === 2 ? { stereo: chunk } : chunk, [chunk.buffer]);
-        if (scopeOn) takeScope(n);
+        if (mix) takeScope(n, mix);
         audioSent += n;
         audioSentTotal += n;
         audioOwed -= n;
@@ -171,29 +174,50 @@ function audioFill() {
 
 /**
  * Take the scope frames of the last audio chunk sent
+ * Voice, FM/OPL and total output traces keep same frame count
  *
- * @param {number} frames  frames in that audio chunk
+ * @param {number} frames    frames in that audio chunk
+ * @param {Int16Array} chunk copy of that audio chunk, audioChannels values per frame
  */
-function takeScope(frames) {
+function takeScope(frames, chunk) {
   const M = player.M;
   const v = Math.min(SCOPE_VOICES_MAX, M._usp_audio_scope_voices() | 0);
   if (v === 0) return;
   if (v !== scopeVoices) { scopeChunks = []; scopeFrames = 0; scopeVoices = v; }
-  const k = M._usp_audio_scope_take(scopePtr, frames, v);
+  /* Either call consumes frames, never both */
+  const k = scopeFmPtr ? M._usp_audio_scope_take_fm(scopePtr, scopeFmPtr, frames, v)
+                       : M._usp_audio_scope_take(scopePtr, frames, v);
   if (k <= 0) return;
-  scopeChunks.push(new Int16Array(M.HEAPU8.buffer, scopePtr, k * v).slice());
+  const fmUsed = scopeFmPtr !== 0 && typeof M._usp_audio_fm_used === 'function' &&
+                 M._usp_audio_fm_used() !== 0;
+  scopeChunks.push({
+    voices: new Int16Array(M.HEAPU8.buffer, scopePtr, k * v).slice(),
+    mix: chunk.subarray(0, k * audioChannels),
+    fm: fmUsed ? new Int16Array(M.HEAPU8.buffer, scopeFmPtr, k).slice() : null,
+  });
   scopeFrames += k;
 }
 
-/* Join the scope chunks taken since the last report, returns frames * scopeVoices values or null */
+/**
+ * Join scope chunks taken since last report
+ * Returns { voices, mix, fm } or null, voices has frames * scopeVoices values,
+ * mix frames * audioChannels, fm one per frame and null without FM/OPL
+ */
 function drainScope() {
   if (scopeFrames === 0) return null;
-  const out = new Int16Array(scopeFrames * scopeVoices);
+  const voices = new Int16Array(scopeFrames * scopeVoices);
+  const mix = new Int16Array(scopeFrames * audioChannels);
+  const fm = scopeChunks.some((c) => c.fm) ? new Int16Array(scopeFrames) : null;
   let at = 0;
-  for (const c of scopeChunks) { out.set(c, at); at += c.length; }
+  for (const c of scopeChunks) {
+    voices.set(c.voices, at * scopeVoices);
+    mix.set(c.mix, at * audioChannels);
+    if (c.fm) fm.set(c.fm, at);
+    at += c.voices.length / scopeVoices;
+  }
   scopeChunks = [];
   scopeFrames = 0;
-  return out;
+  return { voices, mix, fm };
 }
 
 /**
@@ -215,9 +239,11 @@ function postRegisters(leadSamples) {
   const transfer = [regs.buffer];
   const scope = scopeOn ? drainScope() : null;
   if (scope) {
-    payload.scope = scope;
+    payload.scope = scope.voices;
     payload.scopeVoices = scopeVoices;
-    transfer.push(scope.buffer);
+    payload.scopeOut = { mix: scope.mix, channels: audioChannels, fm: scope.fm };
+    transfer.push(scope.voices.buffer, scope.mix.buffer);
+    if (scope.fm) transfer.push(scope.fm.buffer);
   }
   const mem = readWatchedPages();
   if (mem) {
@@ -446,6 +472,9 @@ const handlers = {
     }
     const M = player.M;
     if (on && !scopePtr) scopePtr = M._usp_alloc(audioMax * SCOPE_VOICES_MAX * 2);
+    if (on && !scopeFmPtr && typeof M._usp_audio_scope_take_fm === 'function') {
+      scopeFmPtr = M._usp_alloc(audioMax * 2);
+    }
     scopeOn = !!on;
     scopeChunks = [];
     scopeFrames = 0;
