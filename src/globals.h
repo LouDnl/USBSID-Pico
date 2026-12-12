@@ -127,7 +127,7 @@ extern volatile char dtype, ntype, rtype;
 extern const char cdc, asid, midi, sysex, wusb, uart;
 
 /* WebUSB globals */
-#define URL  "/usbsid.loudai.nl"
+#define URL  "/usbsid.nl"
 enum
 {
   VENDOR_REQUEST_WEBUSB = 1,
