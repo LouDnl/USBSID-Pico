@@ -77,7 +77,7 @@ Supported browsers: +
 <<<
 
 === SidBerry
-https://github.com/LouDnl/SidBerry[SidBerry] supports PSID files only and can play SID files on USBSID-Pico via CDC (default) or on ASID supporting players via command line arguments. +
+https://github.com/LouDnl/SidBerry_usbsid[SidBerry] supports PSID files only and can play SID files on USBSID-Pico via CDC (default) or on ASID supporting players via command line arguments. +
 General Linux usage:
 [source,bash]
 ----
