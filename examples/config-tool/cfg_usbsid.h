@@ -190,6 +190,7 @@ typedef struct Config {
   bool socket_change_detect : 1; /* (PCB v1.5+) disables socket change detection on boot */
   bool preset_auto_detect : 1;   /* disables silent auto detection before present change */
   bool rx_ring : 1;              /* USB RX ringbuffer, applied after save and reboot */
+  bool inband : 1;               /* In-band config mode, board config over SID registers */
 } Config;
 
 #define USBSID_DEFAULT_CONFIG_INIT { \
@@ -263,6 +264,7 @@ typedef struct Config {
   .socket_change_detect = true, /* WARNING: This setting _can_ and _will_ fry your 9v SID if config is set to 6581 (12v) */ \
   .preset_auto_detect = true, \
   .rx_ring = true, \
+  .inband = false, \
 } \
 
 /* init local usbsid-pico variables */

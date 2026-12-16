@@ -70,6 +70,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - add reply type M to write_back_data
 * Add in-band config option to web config tool
   - show and set in-band config mode, disabled for firmware older than 0.9.1
+* Add in-band config option to config tool
+  - add `-inband` flag and `inband` ini key, needs firmware 0.9.1
 * Add SID SYNTH as second embedded C64 Midi application
   - add SID SYNTH by LukHash as second embedded C64 Midi application next to Cynthcart, selected with the new persisted `Midi.emulator_app` config item (0 Cynthcart, 1 SID SYNTH), the item shares its byte with `Midi.enabled` and older saved configs read 0
   - add the `C64App` enum and `embedded_c64app_str()` in `usbsid_constants`

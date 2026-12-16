@@ -103,7 +103,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
   Combine:                        `cfg_usbsid -r -rc -rs -rn` or `cfg_usbsid -a -s`
   Save:                           '-s' saves once after all other commands, wherever it is given
                                   Saved by each command itself: -lc, -sau, -sad, -pad, -ack, -sapp and the presets
-                                  Needs '-s': -sc, -tau, -lau, -flip, -dsid, -dclone and all '-w' settings
+                                  Needs '-s': -sc, -tau, -lau, -flip, -dsid, -dclone, -inband and all '-w' settings
                                   Has its own save: WiFi/NSD with -wapply, USB network/NSD with -unapply, MIDI with -mss
 --[FEATURES]------------------------------------------------------------------------------------------------------------
 ¹ -mute                         : Mute all SID's
@@ -126,6 +126,10 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
                                   0: Disabled, 1:Enabled
   -rxring N, --rx-ring N        : Disable/enable and save the USB RX ringbuffer, board reboots on change
                                   0: Disabled, 1:Enabled
+¹ -inband N, --in-band N        : Disable/enable in-band config mode, add '-s' to save (firmware 0.9.1+)
+                                  0: Disabled (default), 1:Enabled
+                                  Off by default, needed for C64 config PRG over SID registers
+                                  While on, any SID tune or program can change board config
   Combine:                        `cfg_usbsid -sc 1 -lc 1 -sau 1 -sad 1 -pad 1`
 --[NETWORK WIFI/BLUETOOTH]-(ONLY AVAILABLE ON _W PICO'S!)---------------------------------------------------------------
 ¹ -wifis,   --wifi-status       : Read and print WiFi link / NSD session status and RSSI (and WiFi state / IP if supported)
@@ -202,6 +206,9 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
   -au ,     --audio-switch N    : Set the mono/stereo audio switch (PCB v1.3+ only!)
                                   0: Mono, 1:Stereo
   -la N,    --lockaudio N       : Lock the audio switch from being changed: True (1) False (0)
+  -inband N, --in-band N        : In-band config mode is Enabled (1) or Disabled (0), firmware 0.9.1+
+                                  Off by default, needed for C64 config PRG over SID registers
+                                  While on, any SID tune or program can change board config
   -sock N,  --socket N          : Configure socket N ~ 1 or 2
   The following options additionally require '-sock N'
   Note that you can only configure 1 socket at a time!

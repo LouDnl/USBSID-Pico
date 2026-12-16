@@ -261,6 +261,10 @@ static int import_ini(void* user, const char* section, const char* name, const c
     p = POSITION(truefalse);
     if (p != 666) ini_config->rx_ring = p;
   }
+  if (MATCH("Features", "inband")) {
+    p = POSITION(truefalse);
+    if (p != 666) ini_config->inband = p;
+  }
 
   /* LED */
   if (MATCH("LED", "enabled")) {
@@ -380,6 +384,9 @@ void write_config_ini(Config * config, char * filename)
     fprintf(f, "mixed    = %s\n", truefalse[config->mixed]);
     fprintf(f, "; USB RX ringbuffer\n");
     fprintf(f, "rx_ring  = %s\n", truefalse[config->rx_ring]);
+    fprintf(f, "; In-band config mode (firmware 0.9.1+), needed for C64 config PRG over SID registers\n");
+    fprintf(f, "; While on, any SID tune or program can change board config\n");
+    fprintf(f, "inband   = %s\n", truefalse[config->inband]);
     fprintf(f, "\n");
 
     fprintf(f, "[LED]\n");
@@ -655,6 +662,19 @@ bool fw_has_rxring(void)
   return pa > 1;
 }
 
+/* True for firmware v0.9.1 or newer, which has in-band config mode */
+bool fw_has_inband(void)
+{
+  if (project_version[0] == 0) read_version(USBSID_VERSION, 0);
+  const char * v = project_version;
+  while (*v != 0 && !isdigit((unsigned char)*v)) v++;
+  int ma = 0, mi = 0, pa = 0;
+  if (sscanf(v, "%d.%d.%d", &ma, &mi, &pa) != 3) return false;
+  if (ma != 0) return ma > 0;
+  if (mi != 9) return mi > 9;
+  return pa >= 1;
+}
+
 void read_config(void);
 
 /* SID types, chip types and reported ids of a config, in firmware slot order */
@@ -795,6 +815,7 @@ void write_config(Config * config)
   write_config_command(SET_CONFIG,0xB,config->lock_audio_sw,0,0);
 
   if (fw_has_rxring()) write_config_command(SET_CONFIG,BOARD_RXRING,(int)config->rx_ring,0,0);  /* USB RX ringbuffer, applies after save and reboot */
+  if (fw_has_inband()) write_config_command(SET_CONFIG,BOARD_INBAND,(int)config->inband,0,0);  /* In-band config mode */
 
   printf("Sending save config command\n");
   save_config(0);
@@ -918,6 +939,9 @@ void set_cfg_from_buffer(const uint8_t * buff, size_t len)
         break;
       case 59:
         usbsid_config.rx_ring = (buff[i] & 0b1);
+        break;
+      case 48:
+        usbsid_config.inband = (buff[i] & 0b1);
         break;
       case 7:
         clockrate |= (buff[i] << 16);
@@ -1492,6 +1516,8 @@ void print_config(void)
     enabled[(int)usbsid_config.Asid.enabled]);
   if (fw_has_rxring()) printf("  USB RX ringbuffer = %s\n", enabled[(int)usbsid_config.rx_ring]);
   else printf("  USB RX ringbuffer = not supported by firmware\n");
+  if (fw_has_inband()) printf("  In-band config mode = %s\n", enabled[(int)usbsid_config.inband]);
+  else printf("  In-band config mode = not supported by firmware\n");
   printf("\n");
   printf("Verification of socket change detection on boot = %s\n",
     enabled[(int)usbsid_config.socket_change_detect]);
@@ -2376,7 +2402,7 @@ void print_help_config(void)
   printf("  Combine:                        `cfg_usbsid -r -rc -rs -rn` or `cfg_usbsid -a -s`\n");
   printf("  Save:                           '-s' saves once after all other commands, wherever it is given\n");
   printf("                                  Saved by each command itself: -lc, -sau, -sad, -pad, -ack, -sapp and the presets\n");
-  printf("                                  Needs '-s': -sc, -tau, -lau, -flip, -dsid, -dclone and all '-w' settings\n");
+  printf("                                  Needs '-s': -sc, -tau, -lau, -flip, -dsid, -dclone, -inband and all '-w' settings\n");
   printf("                                  Has its own save: WiFi/NSD with -wapply, USB network/NSD with -unapply, MIDI with -mss\n");
 
   return;
@@ -2407,6 +2433,10 @@ void print_help_features(void)
   printf("                                  0: %s, 1:%s\n", enabled[0], enabled[1]);
   printf("  -rxring N, --rx-ring N        : Disable/enable and save the USB RX ringbuffer, board reboots on change\n");
   printf("                                  0: Disabled, 1:Enabled\n");
+  printf("¹ -inband N, --in-band N        : Disable/enable in-band config mode, add '-s' to save (firmware 0.9.1+)\n");
+  printf("                                  0: Disabled (default), 1:Enabled\n");
+  printf("                                  Off by default, needed for C64 config PRG over SID registers\n");
+  printf("                                  While on, any SID tune or program can change board config\n");
   printf("  Combine:                        `cfg_usbsid -sc 1 -lc 1 -sau 1 -sad 1 -pad 1`\n");
 
   return;
@@ -2530,6 +2560,9 @@ void print_help_manual(void)
   printf("  -au ,     --audio-switch N    : Set the mono/stereo audio switch (PCB v1.3+ only!)\n");
   printf("                                  0: %s, 1:%s\n", mono_stereo[0], mono_stereo[1]);
   printf("  -la N,    --lockaudio N       : Lock the audio switch from being changed: True (1) False (0)\n");
+  printf("  -inband N, --in-band N        : In-band config mode is Enabled (1) or Disabled (0), firmware 0.9.1+\n");
+  printf("                                  Off by default, needed for C64 config PRG over SID registers\n");
+  printf("                                  While on, any SID tune or program can change board config\n");
   printf("  -sock N,  --socket N          : Configure socket N ~ 1 or 2\n");
   printf("  The following options additionally require '-sock N'\n");
   printf("  Note that you can only configure 1 socket at a time!\n");
@@ -2661,6 +2694,7 @@ static void flush_pending_save(void)
 /* Options consumed by '-w', each takes a value */
 static const char * const write_opts[] = {
   "-c", "--sid-clock", "-au", "--audio-switch", "-la", "--lockaudio", "-rxring", "--rx-ring",
+  "-inband", "--in-band",
   "-fm", "--fmopl-enabled", "-led", "--led-enabled", "-lbr", "--led-breathe",
   "-rgb", "--rgb-enabled", "-rgbbr", "--rgb-breathe", "-br", "--rgb-brightness",
   "-rgbsid", "--rgb-sidtouse", "-sock", "--socket", NULL
@@ -3285,6 +3319,25 @@ void config_usbsidpico(int argc, char **argv)
       write_config_command(SET_RX_RING, rx, 0x0, 0x0, 0x0);
       break;
     }
+    if ((!strcmp(argv[param_count], "-inband") || !strcmp(argv[param_count], "--in-band"))
+        && !has_arg(full_argc, argv, "-w", "--write-config")) {  /* '-w' handles its own */
+      if (!fw_has_inband()) {
+        printf("In-band config mode needs firmware v0.9.1 or newer\n");
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
+      param_count++;
+      if (value_missing(argv, param_count)) goto exit;
+      int ib = atoi(argv[param_count]);
+      if (ib > 1 || ib < 0) {
+        printf("%d is not a correct in-band config option, use 0 or 1\n", ib);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
+      printf("In-band config mode set to '%s'\n", (ib ? "On" : "Off"));
+      write_config_command(SET_INBAND, ib, 0x0, 0x0, 0x0);  /* Save byte 0, '-s' saves */
+      continue;
+    }
     int size = 0;
     if (!strcmp(argv[param_count], "-configr")) {
       param_count++;  /* skip usbsid executable and -config self */
@@ -3582,6 +3635,25 @@ void config_usbsidpico(int argc, char **argv)
           printf("Set USB RX ringbuffer from %s to: %s (applies after save and reboot)\n", enabled[usbsid_config.rx_ring], enabled[rx]);
           usbsid_config.rx_ring = rx;
           write_config_command(SET_CONFIG, BOARD_RXRING, rx, 0x0, 0x0);
+          continue;
+        }
+        if (!strcmp(argv[pc], "-inband") || !strcmp(argv[pc], "--in-band")) {
+          if (!fw_has_inband()) {
+            printf("In-band config mode needs firmware v0.9.1 or newer\n");
+            cfg_fail(CFG_EXIT_USAGE);
+            goto exit;
+          }
+          pc++;
+          if (value_missing(argv, pc)) goto exit;
+          int ib = atoi(argv[pc]);
+          if (ib < 0 || ib > 1) {
+            printf("In-band config option must be 0 or 1\n");
+            cfg_fail(CFG_EXIT_USAGE);
+            goto exit;
+          }
+          printf("Set in-band config mode from %s to: %s\n", enabled[usbsid_config.inband], enabled[ib]);
+          usbsid_config.inband = ib;
+          write_config_command(SET_CONFIG, BOARD_INBAND, ib, 0x0, 0x0);
           continue;
         }
         if (!strcmp(argv[pc], "-fm") || !strcmp(argv[pc], "--fmopl-enabled")) {
