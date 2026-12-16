@@ -5,7 +5,7 @@
  * usbsid-webusb.js
  * The cycle exact transport: WebUSB straight to a USBSID-Pico.
  *
- * Connect sequence and packet format from 
+ * Connect sequence and packet format from
  * USBSID-Pico repo: examples/config-tool-web/usbsid-driver.js
  *
  * Packet format (repo/src/usbsid.c handle_buffer_task, globals.h):
