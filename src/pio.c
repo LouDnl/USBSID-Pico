@@ -122,7 +122,8 @@ void setup_vu(void)
 void setup_piobus(void)
 {
   uint32_t pico_hz = clock_get_hz(clk_sys);
-  busclock_frequency = (float)pico_hz / (usbsid_config.clock_rate * 32) / 2;  /* Clock frequency is 8 times the SID clock */
+  /* Clock frequency is 32 times the SID clock */
+  busclock_frequency = (float)pico_hz / (usbsid_config.clock_rate * 32) / 2;
 
   usNFO("\n");
   usPIO("BUS Clock initialisation\n");
