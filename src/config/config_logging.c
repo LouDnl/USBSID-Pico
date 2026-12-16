@@ -125,6 +125,8 @@ void print_config_overview(void)
     locked_str((int)usbsid_config.lock_clockrate));
   usCFG("  Raster rate = %d\n",
     (int)usbsid_config.raster_rate);
+  usCFG("  Board clock link (GPIO 17) = %s\n",
+    switch_str((int)usbsid_config.board_clock_link));
   usCFG("\n");
   usCFG("  Last applied preset is: %s\n",
     preset_name((int)usbsid_config.last_preset));
@@ -203,6 +205,12 @@ void print_config_overview(void)
     switch_str((int)usbsid_config.WebUSB.enabled));
   usCFG("  Midi feature =  %s\n",
     switch_str((int)usbsid_config.Midi.enabled));
+#if MIDI_UART_AVAILABLE
+  usCFG("  Midi UART in = %s on GPIO %u\n",
+    switch_str((int)usbsid_config.Midi.uart_in), (uint)usbsid_config.Midi.uart_pin);
+#else
+  usCFG("  Midi UART in not supported\n");
+#endif
   usCFG("  ASID feature = %s\n",
     switch_str((int)usbsid_config.Asid.enabled));
   usCFG("  USB RX ringbuffer = %s\n",

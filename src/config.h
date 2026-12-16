@@ -34,6 +34,7 @@
 /* Project includes required for this header */
 #include <usbsid_constants.h>
 #include <usbsid_protocol.h>
+#include <gpio_defs.h>
 
 
 #ifdef PICO_DEFAULT_LED_PIN
@@ -228,9 +229,11 @@ typedef struct Config { // TODO: Add overrides for detect_default_config and add
     /* bool buffered : 1; */           /* Enable/Disable ASID buffering by default (protocal can enable this) */
   } Asid;                        /* 7 */
   struct {
+    uint8_t uart_pin;            /* RP2350A: MIDI UART in GPIO, see midi_uart_pin_valid() */
+    uint8_t emulator_app : 3;    /* ONBOARD_EMULATOR: c64app_t, 0 Cynthcart, 1 SID SYNTH */
     bool enabled : 1;
-    uint8_t emulator_app : 3;    /* ONBOARD_EMULATOR: c64app_t, 0 Cynthcart, 1 SID SYNTH. Shares the byte with enabled, old saves read 0 */
-  } Midi;                        /* 8 */
+    bool uart_in : 1;            /* RP2350A: MIDI UART in */
+  } Midi;                        /* 8, 2 bytes */
   struct {
     int sidno;                   /* 0 = disabled, saves the sidno of the sid set to FMOpl */
     bool enabled : 1;            /* Requires a clone SID! */
@@ -327,8 +330,10 @@ typedef struct Config { // TODO: Add overrides for detect_default_config and add
     /* .buffered = false */ \
   }, \
   .Midi = { \
-    .enabled = true, \
+    .uart_pin = MIDI_UART_PIN_DEFAULT, \
     .emulator_app = 0, \
+    .enabled = true, \
+    .uart_in = false, \
   }, \
   .FMOpl = { \
     .sidno = 0, \
@@ -483,6 +488,10 @@ void        apply_clockrate(int n_clock, bool suspend_sids);
 void        save_load_config(void);
 void        save_load_apply_config(bool at_boot);
 void        verify_clockrate(void);
+#if MIDI_UART_AVAILABLE
+bool        midi_uart_pin_valid(uint8_t pin);
+bool        midi_uart_link_conflict(bool uart_in, uint8_t pin, bool clock_link);
+#endif
 
 /* Defined in net_config.c, declared in this header since callers throughout this
  * file need it and net_config.h doesn't include config.h */

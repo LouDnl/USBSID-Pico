@@ -1514,6 +1514,18 @@ int main()
     usERR("%s\n", config_error_str(err));
   };
 
+  /* Drop MIDI UART in and clock link when both claim GPIO 17 ~ before pin setup */
+  #if MIDI_UART_AVAILABLE
+  if (midi_uart_link_conflict(usbsid_config.Midi.uart_in,
+      usbsid_config.Midi.uart_pin, usbsid_config.board_clock_link)) {
+    usERR("MIDI UART in and clock link share GPIO %u, disabling both\n",
+      usbsid_config.Midi.uart_pin);
+    usbsid_config.board_clock_link = false;
+    usbsid_config.Midi.uart_in = false;
+    save_config_ext();
+  }
+  #endif
+
   /* Log boot CPU and C64 clock speeds */
   cpu_mhz = (clock_get_hz(clk_sys) / 1000 / 1000);
   cpu_us = (1 / cpu_mhz);

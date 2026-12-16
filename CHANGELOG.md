@@ -72,6 +72,12 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - show and set in-band config mode, disabled for firmware older than 0.9.1
 * Add in-band config option to config tool
   - add `-inband` flag and `inband` ini key, needs firmware 0.9.1
+* Add MIDI UART in config settings for RP2350A boards
+  - add `Midi.uart_in` and `Midi.uart_pin` with per PCB pin table, default off on GPIO 17
+  - add `SET_MIDI_UART` (0x63), `BOARD_MIDIUART` (18) and `CFG_IDX_MIDI_UART` (byte 50)
+  - refuse MIDI UART in and clock link sharing GPIO 17, disable both at boot when stored together
+  - log MIDI UART in and board clock link state in config overview
+  - move `RESET_MIDI_STATE` from 0x63 to 0x62, breaks that command for v0.9.0 tools and firmware
 * Add SID SYNTH as second embedded C64 Midi application
   - add SID SYNTH by LukHash as second embedded C64 Midi application next to Cynthcart, selected with the new persisted `Midi.emulator_app` config item (0 Cynthcart, 1 SID SYNTH), the item shares its byte with `Midi.enabled` and older saved configs read 0
   - add the `C64App` enum and `embedded_c64app_str()` in `usbsid_constants`

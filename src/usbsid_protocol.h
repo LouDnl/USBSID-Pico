@@ -221,7 +221,8 @@ enum ConfigSubCommands
   /* MIDI */
   LOAD_MIDI_STATE     = 0x60,  /* Load the MIDI config (channels, patches, arp tables, CC map) from flash into memory */
   SAVE_MIDI_STATE     = 0x61,  /* Save the MIDI config from memory to flash */
-  RESET_MIDI_STATE    = 0x63,  /* Reset the MIDI config to defaults and erase its flash slots */
+  RESET_MIDI_STATE    = 0x62,  /* Reset the MIDI config to defaults and erase its flash slots */
+  SET_MIDI_UART       = 0x63,  /* Byte 2 = 0/1, byte 3 = GPIO, MIDI UART in, RP2350A only (auto save and reboot on change) */
   LOAD_MIDI_CC        = 0x64,  /* Load the MIDI CC table from flash into memory */
   SAVE_MIDI_CC        = 0x65,  /* Save the MIDI CC table from memory to flash */
   RESET_MIDI_CC       = 0x66,  /* Reset the MIDI CC table to defaults and erase its flash slots */
@@ -464,7 +465,7 @@ enum SetConfigTypes
   BOARD_SDETECT   = 15, /* (PCB v1.5+) Automatic socket change detection */
   BOARD_PADETECT  = 16, /* (PCB v1.5+) Preset automatic detection */
   BOARD_RXRING    = 17, /* USB RX ringbuffer 0/1, applied after save and reboot */
-  /* 18 reserved for BOARD_MIDIUART */
+  BOARD_MIDIUART  = 18, /* RP2350A MIDI UART in, byte 3 = 0/1, byte 4 = GPIO, applied after save and reboot */
   BOARD_EMUAPP    = 19, /* ONBOARD_EMULATOR: C64 MIDI app the emulator starts, 0 Cynthcart, 1 SID SYNTH */
   BOARD_INBAND    = 20, /* In-band config mode 0/1 */
 };
@@ -553,6 +554,7 @@ enum ReadConfigOffsets
   CFG_IDX_RGB_SIDTOUSE    = 43,  /* RGB LED SID to use */
   CFG_IDX_INBAND          = 48,  /* In-band config mode 0/1 */
   CFG_IDX_EMULATOR_APP    = 49,  /* ONBOARD_EMULATOR: C64 MIDI app, 0 Cynthcart, 1 SID SYNTH */
+  CFG_IDX_MIDI_UART       = 50,  /* MIDI UART in, bit 7 enabled, bits 0-6 GPIO, 0 = unavailable */
   CFG_IDX_CDC_ENABLED     = 51,  /* CDC enabled */
   CFG_IDX_WEBUSB_ENABLED  = 52,  /* WebUSB enabled */
   CFG_IDX_ASID_ENABLED    = 53,  /* ASID enabled */

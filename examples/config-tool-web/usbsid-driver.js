@@ -139,7 +139,7 @@ const AUTO_DETECT     = 0x5B;
 
 const LOAD_MIDI_STATE  = 0x60;
 const SAVE_MIDI_STATE  = 0x61;
-const RESET_MIDI_STATE = 0x63;
+const RESET_MIDI_STATE = 0x62;
 
 const USBSID_VERSION  = 0x80;
 const US_PCB_VERSION  = 0x81;

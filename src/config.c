@@ -170,6 +170,73 @@ void handle_config_buffer(uint8_t * buffer, uint32_t size)
   return;
 }
 
+#if MIDI_UART_AVAILABLE
+/**
+ * @brief Check GPIO against MIDI UART in pins of this PCB version
+ *
+ * @param uint8_t pin GPIO number
+ * @return bool true when pin is allowed
+ */
+bool midi_uart_pin_valid(uint8_t pin)
+{
+#if PCB_VERSION_INT < 13
+  static const uint8_t pins[] = { 14, 15, 17, 26, 27, 28 };
+#elif PCB_VERSION_INT == 13
+  static const uint8_t pins[] = { 14, 17, 26, 27, 28 };
+#else
+  static const uint8_t pins[] = { 17 };
+#endif
+  for (uint i = 0; i < count_of(pins); i++) {
+    if (pins[i] == pin) return true;
+  }
+  return false;
+}
+
+/**
+ * @brief Check MIDI UART in and clock link for GPIO 17 clash
+ *
+ * @param bool uart_in MIDI UART in state
+ * @param uint8_t pin MIDI UART in GPIO
+ * @param bool clock_link board clock link state
+ * @return bool true when both claim GPIO 17
+ */
+bool midi_uart_link_conflict(bool uart_in, uint8_t pin, bool clock_link)
+{
+  return (uart_in && (pin == MIDI_UART_PIN_DEFAULT) && clock_link);
+}
+
+/**
+ * @brief Validate MIDI UART in request against pin table and clock link
+ *
+ * Keep stored pin when disabling with invalid pin.
+ *
+ * @param uint8_t enable requested state, 0 or 1
+ * @param uint8_t pin requested GPIO
+ * @param uint8_t *out_pin receives GPIO to store
+ * @return bool true when request is accepted
+ */
+static bool midi_uart_request_ok(uint8_t enable, uint8_t pin, uint8_t *out_pin)
+{
+  if (enable > 1) {
+    usERR("MIDI UART in state %u invalid, use 0 or 1\n", enable);
+    return false;
+  }
+  if (!midi_uart_pin_valid(pin)) {
+    if (enable) {
+      usERR("MIDI UART in GPIO %u not available on this PCB\n", pin);
+      return false;
+    }
+    pin = usbsid_config.Midi.uart_pin;  /* Keep stored pin on disable */
+  }
+  if (midi_uart_link_conflict((bool)enable, pin, usbsid_config.board_clock_link)) {
+    usERR("MIDI UART in on GPIO %u refused, clock link uses it\n", pin);
+    return false;
+  }
+  *out_pin = pin;
+  return true;
+}
+#endif /* MIDI_UART_AVAILABLE */
+
 /**
  * @brief Encode a Config struct into the 64 byte READ_CONFIG wire buffer
  *
@@ -254,7 +321,14 @@ void read_config(Config* config)
   config_array[47] = 0x00; /* Unused */
   config_array[48] = 0x00; /* Unused */
   config_array[CFG_IDX_EMULATOR_APP] = config->Midi.emulator_app; /* ONBOARD_EMULATOR: C64 MIDI app, 0 Cynthcart, 1 SID SYNTH */
-  config_array[50] = 0x00; /* Unused */
+#if MIDI_UART_AVAILABLE
+  config_array[CFG_IDX_MIDI_UART] =  /* Bit 7 enabled, bits 0-6 GPIO */
+    (uint8_t)(((int)config->Midi.uart_in << 7)
+    | ((midi_uart_pin_valid(config->Midi.uart_pin)
+      ? config->Midi.uart_pin : MIDI_UART_PIN_DEFAULT) & 0x7F));
+#else
+  config_array[CFG_IDX_MIDI_UART] = 0x00; /* MIDI UART in unavailable */
+#endif
 
   /* Stuffs */
   config_array[CFG_IDX_CDC_ENABLED]    = (int)config->Cdc.enabled;
@@ -528,6 +602,14 @@ AGAIN:
       usCFG("Reset to default configuration!\n");
       default_config(config);
   }
+
+#if MIDI_UART_AVAILABLE
+  if (!midi_uart_pin_valid(config->Midi.uart_pin)) {  /* Fall back, RAM only */
+    usERR("MIDI UART in GPIO %u invalid, using GPIO %u\n",
+      config->Midi.uart_pin, MIDI_UART_PIN_DEFAULT);
+    config->Midi.uart_pin = MIDI_UART_PIN_DEFAULT;
+  }
+#endif
 
   return;
 }
@@ -1033,6 +1115,19 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             usbsid_config.inband_config = (bool)buffer[2];
           };
           break;
+        case BOARD_MIDIUART:  /* MIDI UART in, buffer[2] = 0/1, buffer[3] = GPIO */
+          #if MIDI_UART_AVAILABLE
+          {
+            uint8_t pin;
+            if (midi_uart_request_ok(buffer[2], buffer[3], &pin)) {
+              usbsid_config.Midi.uart_in = (bool)buffer[2];
+              usbsid_config.Midi.uart_pin = pin;
+            }
+          }
+          #else
+          usERR("BOARD_MIDIUART not available on this board\n");
+          #endif
+          break;
         case BOARD_EMUAPP:    /* C64 MIDI app for the emulator, used on its next start */
           #if defined(ONBOARD_EMULATOR)
           if (buffer[2] < C64APP_COUNT) {
@@ -1147,6 +1242,25 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
     case RESET_MIDI_STATE:
       usCFG("RESET_MIDI_STATE\n");
       midi_config_reset();
+      break;
+    case SET_MIDI_UART:
+      usCFG("SET_MIDI_UART %d %d\n", buffer[1], buffer[2]);
+      #if MIDI_UART_AVAILABLE
+      {
+        uint8_t pin;
+        if (!midi_uart_request_ok(buffer[1], buffer[2], &pin)) break;  /* Refused, logged */
+        if ((usbsid_config.Midi.uart_in == (bool)buffer[1])
+            && (usbsid_config.Midi.uart_pin == pin)) break;  /* Unchanged, no save and no reboot */
+        usbsid_config.Midi.uart_in = (bool)buffer[1];
+        usbsid_config.Midi.uart_pin = pin;
+        usCFG("Saving config\n");
+        save_config_ext();
+        usCFG("Rebooting\n");
+        mcu_reset(); /* Point of no return */
+      }
+      #else
+      usERR("SET_MIDI_UART not available on this board\n");
+      #endif
       break;
     case SET_C64_MIDIAPP:
       usCFG("SET_C64_MIDIAPP\n");
@@ -1724,6 +1838,13 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
     case LINK_CLOCK:
       usCFG("LINK_CLOCK %d\n", buffer[1]);
       if (usbsid_config.board_clock_link == (bool)buffer[1]) break;  /* Unchanged, no save and no reboot */
+      #if MIDI_UART_AVAILABLE
+      if (midi_uart_link_conflict(usbsid_config.Midi.uart_in,
+          usbsid_config.Midi.uart_pin, (bool)buffer[1])) {
+        usERR("LINK_CLOCK refused, MIDI UART in uses GPIO %u\n", usbsid_config.Midi.uart_pin);
+        break;  /* No save and no reboot */
+      }
+      #endif
       usbsid_config.board_clock_link = (bool)buffer[1];
       usCFG("Saving config\n");
       save_config_ext();

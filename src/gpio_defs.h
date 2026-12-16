@@ -74,6 +74,14 @@
 #define PHI1 22  /* Pico 1Mhz PWM out ~ External Clock In (v1.0 only) */
 #define PHI2 17  /* External Clock In for board linking/syncing */
 
+/* MIDI UART in: RP2350A boards only (pico2, pico2_w), set by SDK board header */
+#if defined(PICO_RP2350A) && PICO_RP2350A
+#define MIDI_UART_AVAILABLE 1
+#else
+#define MIDI_UART_AVAILABLE 0
+#endif
+#define MIDI_UART_PIN_DEFAULT 17  /* Also clock link input (PHI2) */
+
 /* v0.1, v0.2, v1.0 & v1.2 additional pin configuration */
 #if PCB_VERSION_INT < 13
 /* Unused */
