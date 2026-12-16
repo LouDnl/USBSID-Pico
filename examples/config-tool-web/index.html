@@ -728,6 +728,12 @@
             <label>MIDI</label>
             <select id="sel-midi-en" class="c64-select"></select>
           </div>
+          <div class="config-row">
+            <label title="Lets a C64 program configure this board through SID register writes.">In-band config</label>
+            <select id="sel-inband" class="c64-select"></select>
+            <span class="config-hint">Off by default. Needed for C64 config PRG over SID registers. While on, any SID tune or program can change board config.</span>
+            <span id="inband-note" class="config-hint" style="display:none">Needs firmware v0.9.1 or newer.</span>
+          </div>
         </div>
 
         <!-- USB -->

@@ -51,6 +51,7 @@ const cfgmap = {
   CFG_RGBLED_BREATHE:      41,
   CFG_RGBLED_BRIGHT:       42,
   CFG_RGBLED_SIDNO:        43,
+  CFG_INBAND:              48,  /* in-band config mode, 0 or 1 */
   CFG_CDC_EN:              51,
   CFG_WEBUSB_EN:           52,
   CFG_ASID_EN:             53,
@@ -120,6 +121,13 @@ function fwHasRxRing(ver) {
   return false;
 }
 
+/* In-band config mode needs firmware v0.9.1 or newer; unparseable = no. */
+function fwHasInband(ver) {
+  const m = /^\s*v?(\d+)\.(\d+)\.(\d+)/.exec(ver || '');
+  if (!m) return false;
+  return (+m[1] * 1000000 + +m[2] * 1000 + +m[3]) >= 9001;
+}
+
 function buildSelectOptions(sel, arr) {
   sel.innerHTML = '';
   arr.forEach((label, i) => {
@@ -187,6 +195,7 @@ function buildAllSelectOptions() {
   const smix = get('sel-mixed');        if (smix) buildSelectOptions(smix, VA_ENABLED);
 
   const srr = get('sel-rx-ring');       if (srr)  buildSelectOptions(srr, VA_ENABLED);
+  const sib = get('sel-inband');        if (sib)  buildSelectOptions(sib, VA_ENABLED);
 
   /* v1.5+: socket change detection (0=Enabled, 1=Disabled) */
   const psd = get('sel-preset-detect'); if (psd) buildSelectOptions(psd, ['Disabled', 'Enabled']);
@@ -304,6 +313,12 @@ function presentConfig(cfgData) {
   if (rxSel) rxSel.disabled = !rxOk;
   const rxNote = document.getElementById('rx-ring-note');
   if (rxNote) rxNote.style.display = rxOk ? 'none' : '';
+  setSelectIndex('sel-inband', (cfgData[cfgmap.CFG_INBAND] & 0x01) ? 1 : 0);
+  const ibOk = fwHasInband(typeof usbsid !== 'undefined' ? usbsid.version : '');
+  const ibSel = document.getElementById('sel-inband');
+  if (ibSel) ibSel.disabled = !ibOk;
+  const ibNote = document.getElementById('inband-note');
+  if (ibNote) ibNote.style.display = ibOk ? 'none' : '';
   setSelectIndex('sel-socket-detect', cfgData[cfgmap.CFG_DISABLE_CHANGEDETECT] ? 1 : 0);
   setSelectIndex('sel-preset-detect', (cfgData[cfgmap.CFG_PRESET_AUTO_DETECT] & 0x80) ? 1 : 0);
 
@@ -594,6 +609,19 @@ function initConfigUI() {
       }
       usbsidSetStatus('USB RX ringbuffer ' + (val ? 'enabled' : 'disabled') + ', saving and rebooting\u2026');
       setTimeout(() => (typeof reloadToCurrentTab === 'function' ? reloadToCurrentTab() : window.location.reload()), 3000);
+    });
+  }
+
+  /* In-band config mode: SET_INBAND applies at once, no reboot.  Persisted by
+   * SAVE buttons, same as Lock Clock */
+  const selInband = document.getElementById('sel-inband');
+  if (selInband) {
+    selInband.addEventListener('change', async () => {
+      if (!fwHasInband(typeof usbsid !== 'undefined' ? usbsid.version : '')) return;
+      if (!usbsidDevice.isOpen) { usbsidSetStatus('Not connected', 'red'); return; }
+      const val = parseInt(selInband.value, 10);
+      await usbsidDevice.setInband(val, 0);
+      usbsidSetStatus('In-band config mode: ' + (val ? 'Enabled' : 'Disabled') + ' (save config to keep)');
     });
   }
 
