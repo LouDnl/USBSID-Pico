@@ -6,8 +6,11 @@
  * way: this is the only driver that recovers from a lost reply, and a copy that
  * falls behind takes its host's config reads with it.
  *
- *   repo/examples/config-tool-web/usbsid-driver.js          loaded by a <script>
+ *   USBSID-Pico repo:
+ *   examples/config-tool-web/usbsid-driver.js               loaded by a <script>
  *                                                           tag, index.html:16
+ *   USBSID-Pico-driver repo: javascript/usbsid-driver.js    standalone driver
+ *                                                           example
  *   usbsid.nl/usbsid-driver.js                              the same, live
  *   git.deepsid/js/handlers/usplayer/usbsid-driver.js       imported as a module
  *                                                           by usplayer-adapter-deepsid.js
