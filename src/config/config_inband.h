@@ -42,6 +42,8 @@
 
 /* In-band config mode over plain SID register writes and reads
  *
+ * Off by default: key is ignored until config enables it (SET_INBAND).
+ *
  * Key: four consecutive writes to one SID slot, $1F=$55, $1E=$53, $1D=$42,
  * $1F=$43. Steps 1-3 reach the bus, step 4 is consumed and turns config
  * mode on for that slot. Any other write to that slot resets its key.

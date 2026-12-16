@@ -207,6 +207,8 @@ void print_config_overview(void)
     switch_str((int)usbsid_config.Asid.enabled));
   usCFG("  USB RX ringbuffer = %s\n",
     switch_str((int)usbsid_config.rx_ring));
+  usCFG("  In-band config mode = %s\n",
+    switch_str((int)usbsid_config.inband_config));
 #if PCB_VERSION_INT >= 14
   usCFG("\n");
   usCFG("Verification of socket change detection on boot = %s\n",

@@ -261,6 +261,7 @@ enum ConfigSubCommands
   SYNC_PIOS           = 0x87,  /* Sync PIO clocks */
   TOGGLE_AUDIO        = 0x88,  /* Toggle mono <-> stereo (v1.3+ boards only) */
   SET_AUDIO           = 0x89,  /* Set mono <-> stereo (v1.3+ boards only) */
+  SET_INBAND          = 0x8A,  /* Byte 2 = 0/1, in-band config mode, byte 3 = 1 saves config */
   LOCK_AUDIO          = 0x90,  /* Locks the audio switch into it's current state (v1.3+ boards only) */
   GET_AUDIO           = 0x91,  /* Get current audio switch setting */
 
@@ -465,6 +466,7 @@ enum SetConfigTypes
   BOARD_RXRING    = 17, /* USB RX ringbuffer 0/1, applied after save and reboot */
   /* 18 reserved for BOARD_MIDIUART */
   BOARD_EMUAPP    = 19, /* ONBOARD_EMULATOR: C64 MIDI app the emulator starts, 0 Cynthcart, 1 SID SYNTH */
+  BOARD_INBAND    = 20, /* In-band config mode 0/1 */
 };
 
 
@@ -549,6 +551,7 @@ enum ReadConfigOffsets
   CFG_IDX_RGB_BREATHE     = 41,  /* RGB LED idle breathe */
   CFG_IDX_RGB_BRIGHTNESS  = 42,  /* RGB LED brightness */
   CFG_IDX_RGB_SIDTOUSE    = 43,  /* RGB LED SID to use */
+  CFG_IDX_INBAND          = 48,  /* In-band config mode 0/1 */
   CFG_IDX_EMULATOR_APP    = 49,  /* ONBOARD_EMULATOR: C64 MIDI app, 0 Cynthcart, 1 SID SYNTH */
   CFG_IDX_CDC_ENABLED     = 51,  /* CDC enabled */
   CFG_IDX_WEBUSB_ENABLED  = 52,  /* WebUSB enabled */

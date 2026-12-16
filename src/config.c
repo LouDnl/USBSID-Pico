@@ -271,6 +271,7 @@ void read_config(Config* config)
   config_array[CFG_IDX_AUDIOLOCK] = config->lock_audio_sw;
 
   config_array[CFG_IDX_RX_RING] = (int)config->rx_ring;  /* USB RX ringbuffer */
+  config_array[CFG_IDX_INBAND]  = (int)config->inband_config;  /* In-band config mode */
 
   config_array[CFG_IDX_SOCKMODE] = (
     (int)config->mirrored
@@ -1027,6 +1028,11 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             usbsid_config.rx_ring = (bool)buffer[2];
           };
           break;
+        case BOARD_INBAND:    /* In-band config mode */
+          if (buffer[2] <= 1) { /* 1 or 0 */
+            usbsid_config.inband_config = (bool)buffer[2];
+          };
+          break;
         case BOARD_EMUAPP:    /* C64 MIDI app for the emulator, used on its next start */
           #if defined(ONBOARD_EMULATOR)
           if (buffer[2] < C64APP_COUNT) {
@@ -1380,6 +1386,18 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
       } else {
         usWRN("Incorrect value for locking: %d\n", buffer[1]);
       }
+      if (buffer[2] == 1) {  /* Save and apply if set to a 1 */
+        usCFG("Saving config\n");
+        save_load_apply_config(false);
+      }
+      break;
+    case SET_INBAND:        /* In-band config mode, saved in config */
+      usCFG("SET_INBAND %d\n", buffer[1]);
+      if (buffer[1] > 1) {
+        usWRN("Incorrect value for in-band config: %d\n", buffer[1]);
+        break;  /* No change and no save */
+      }
+      usbsid_config.inband_config = (bool)buffer[1];
       if (buffer[2] == 1) {  /* Save and apply if set to a 1 */
         usCFG("Saving config\n");
         save_load_apply_config(false);

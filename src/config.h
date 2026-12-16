@@ -247,6 +247,7 @@ typedef struct Config { // TODO: Add overrides for detect_default_config and add
   bool preset_auto_detect : 1;   /* disables silent auto detection before present change, default disabled on v1.0~v1.3, default enabled on v1.5+ */
   bool board_clock_link : 1;     /* uses GPIO17 as external clock detection, PHI1 wil generate based on the inpu */
   bool rx_ring : 1;              /* USB RX ringbuffer, latched at boot (save and reboot to apply) */
+  bool inband_config : 1;        /* in-band config mode over SID registers, off: key sequence is ignored */
 } Config;
 
 /* Fixed defaults that differ between Pico1 and Pico2 */
@@ -345,6 +346,7 @@ typedef struct Config { // TODO: Add overrides for detect_default_config and add
   .preset_auto_detect = PRESET_AUTO_DETECT_DEFAULT, /* Default disabled on v1.0~v1.3, default enabled on v1.5+ */ \
   .board_clock_link = false, /* Disabled by default */ \
   .rx_ring = true, /* Enabled by default */ \
+  .inband_config = false, /* Disabled by default */ \
 } \
 
 typedef struct RuntimeCFG {

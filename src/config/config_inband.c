@@ -169,6 +169,9 @@ bool __no_inline_not_in_flash_func(inband_write)(uint8_t address, uint8_t data)
     return true;
   }
 
+  /* Disabled: no key tracking, write goes to bus. An open session runs on */
+  if (!usbsid_config.inband_config) return false;
+
   /* Key tracker, any other write to this slot restarts it */
   uint8_t step = key_step[slot];
   if ((reg == inband_key[step][0]) && (data == inband_key[step][1])) {

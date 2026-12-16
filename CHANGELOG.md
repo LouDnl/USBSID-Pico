@@ -252,6 +252,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - hide entry when uploads.json is missing or unusable
 * Credit Chordian and DeepSID for SID Happens tunes on web pages
   - style links on About page to stay readable on blue background
+* Disable in-band config mode by default
+  - add `inband_config` option, key sequence is ignored while off
+  - add `SET_INBAND` (0x8A) with optional save, `BOARD_INBAND` (20) and READ_CONFIG byte 48
 
 #### Version: 0.9.0
 * Add batch READ of up to 63 registers
