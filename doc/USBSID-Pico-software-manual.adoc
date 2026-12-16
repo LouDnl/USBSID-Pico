@@ -36,6 +36,14 @@ image:images/software/usbsid-config-connect.png[link="https://github.com/LouDnl/
 image:images/software/usbsid-config-checkversion.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/software/usbsid-config-checkversion.png",width="400"] +
 _For more information on how to configure your board, please refer to the https://github.com/LouDnl/USBSID-Pico/blob/master/doc/USBSID-Pico-firmware-manual.adoc[Firmware manual]_
 
+[[inband-config]]
+=== In-band configuration from C64 software
+Firmware 0.9.1 and later can accept configuration commands over plain SID register writes and reads, used by C64 programs that configure the board. It is *off by default*: while off, those programs cannot read or change your configuration.
+
+Enable or disable it with `cfg_usbsid -inband 1 -s` (or `-inband 0 -s`), with the GUI Configtool or web config tool.
+
+While it is on, any software that writes SID registers can enter config mode, including a SID tune made for that purpose, and change or save board settings such as WiFi credentials. Only enable it when you use it, and disable it again afterwards.
+
 [[usb-connection]]
 === USB connection: hubs and cables
 Highly demanding cycle-exact SID tunes (digi/sample tunes) send thousands of small USB packets per second to the board. The board plays each packet on arrival and only buffers a few writes, USB delay is audible as crackles, clicks or short dropouts. +
