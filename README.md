@@ -69,10 +69,13 @@ In development is a modular USBSID-Pro featuring 4 SID sockets with 4 mono out p
 # Swag!
 Do you like swag!? Yes please!! [greyandslate](https://bsky.app/profile/greyandslate.bsky.social) created these great t-shirt designs which are available for purchase in his [Smallrun shop](https://smallrun.net/shop/grey-and-slate-haberdashers), link below.  
 **Use coupon code USBSID15 for a 15% discount!**  
-<img src="images/tees/usbsid-pico-tshirt-sids_logo.jpg" width="250em">  
-<img src="images/tees/usbsid-pico-tshirt-board_logo.jpg" width="250em">  
-<img src="images/tees/usbsid-pico-tshirt-logo.jpg" width="250em">  
-<img src="images/tees/usbsid-pico-tshirt-board.jpg" width="250em">  
+<p align="center">
+  <img src="images/tees/usbsid-pico-tshirt-sids_logo.jpg" width="350" alt="USBSID-Pico t-shirt">
+  <img src="images/tees/usbsid-pico-tshirt-board_logo.jpg" width="350" alt="USBSID-Pico t-shirt">
+  <br>
+  <img src="images/tees/usbsid-pico-tshirt-logo.jpg" width="350" alt="USBSID-Pico t-shirt">
+  <img src="images/tees/usbsid-pico-tshirt-board.jpg" width="350" alt="USBSID-Pico t-shirt">
+</p>
 
 
 # Software support and features
