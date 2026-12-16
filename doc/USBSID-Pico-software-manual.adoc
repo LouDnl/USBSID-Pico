@@ -20,9 +20,9 @@ include::disclaimer.adoc[]
 == Supported platforms
 For configuring your board itself (not software listed below), see `USBSID-Configtool-manual` for the GUI tool, or `USBSID-Pico-firmware-manual` for its command line `cfg_usbsid` tool. +
 _In active development_ +
-*Linux:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USBSID-Player, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
-*Windows:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USBSID-Player, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
-*MacOS:* Vice, RetroDebugger, USBSID-Player +
+*Linux:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USBSID-Player, Phosphor, SIDFactory II, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
+*Windows:* Vice, JSidplay2, Denise, SidplayFp, RetroDebugger, SidBerry, USBSID-Player, ACID 64, Phosphor, SIDFactory II, USB Midi, WebUSB & ASID (in webbrowser) SID Play +
+*MacOS:* Vice, RetroDebugger, USBSID-Player, Phosphor, sidplay5, SIDFactory II +
 *Android:* USB Midi, WebUSB & ASID (in webbrowser) SID Play +
 *Amiga:* PlaySID library
 
@@ -352,7 +352,7 @@ This section covers use of USBSID-Pico with the C64 emulator of https://github.c
 
 ==== Availability
 USBSID-Pico support was merged into the `devel` branch of RetroDebugger on 2026-09-28 (https://github.com/slajerek/RetroDebugger/pull/133[pull request #133]). Stable release `v1.0.0` is older and does not include it. +
-The rolling https://github.com/slajerek/RetroDebugger/releases/tag/unstable[unstable] development build of `devel` includes it, with downloads for Linux, Windows and MacOS.
+The rolling https://github.com/slajerek/RetroDebugger/releases[unstable] development build of `devel` includes it, with downloads for Linux, Windows and MacOS.
 
 ==== Requirements
 * Linux: `libusb-1.0` is required. When building from source, install `libusb-1.0-0-dev` to enable USBSID-Pico support
@@ -396,6 +396,18 @@ To use USBSID-Pico by default, set its engine in your `sidplayfp.ini` configurat
 [Emulation]
 Engine=USBSID
 ----
+
+=== ACID 64
+https://acid64.com/download[ACID 64 Pro] plays SID files on USBSID-Pico under Windows, version 4.4.0 and later.
+
+=== Phosphor
+https://github.com/sandlbn/Phosphor[Phosphor] is a SID player with USBSID-Pico support. Downloads for Linux, Windows and MacOS are on its https://github.com/sandlbn/Phosphor/releases[releases] page.
+
+=== sidplay5
+sidplay5 for MacOS includes USBSID-Pico support from version 5.1.0, see its https://github.com/Alexco500/sidplay5/releases[releases] page.
+
+=== SIDFactory II
+SID tracker https://github.com/Chordian/sidfactory2[SIDFactory II] has native USB and ASID support. Native USB output is on the https://github.com/Chordian/sidfactory2/tree/usbsid-support[`usbsid-support` branch] and not part of a release yet.
 
 == License
 include::license-software.adoc[]

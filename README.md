@@ -90,26 +90,32 @@ Checkout the [Configtool manual](doc/USBSID-Configtool-manual.adoc) or [PDF](doc
 ## SID files
 USBSID-Pico supports various ways of playing SID files.
 
-#### Webbased SID players 
-_Chrome based webbrowser, Firefox works with ASID and Web Serial_  
-- Out-of-the box playing is supported by using [Deepsid by Chordian](https://deepsid.chordian.net)  
-  by selecting `USBSID-Player` as player in the pulldown menu with `WebUSB (USBSID-Pico)` or `Web Serial (USBSID-Pico)` as its mode, or  
-  by selecting `ASID (MIDI)` as player in the pulldown menu.
-- Out-of-the box playing is also supported by using [C64jukebox by Kenchis](https://haendel.ddns.net:8443/static/c64jukebox.vue), note that this is still in BETA.  
+#### Webbased SID players
+_Chrome: WebUSB, WebSerial and ASID_  
+_FIreFox: WebSerial and ASID_  
+Out-of-the box playing is supported on these website:  
+* [Deepsid by Chordian](https://deepsid.chordian.net)  
+  - Select `USBSID-Player` as player in the pulldown menu with `WebUSB (USBSID-Pico)`, `Web Serial (USBSID-Pico)`, `ASID (MIDI)` or `SendSID (onboard player)` as its mode.
+  - Select `ASID (MIDI)` as player in the pulldown menu for legacy ASID support.
+* [C64jukebox by Kenchis](https://haendel.ddns.net:8443/static/c64jukebox.vue)  
+  - Make sure your enable `USB` on the USB page under the Configuration tab.
+* [USBSID-Pico SID player](https://usbsid.nl/)  
+  - Any of the modes except `RESIDFP` will allow you to play tunes on your board.
 
 #### SID players
-| Acid64 Pro | VSID(Vice) | (lib)sidplayfp | Phosphor |  
-|:-:|:-:|:-:|:-:|  
-| [<img src="images/acid64.png" width="100em">](https://acid64.com/) | [<img src="images/vice.svg" width="100em">](https://sourceforge.net/projects/vice-emu/) | [<img src="images/libsidplayfp.png" width="100em">](https://github.com/libsidplayfp/) | [<img src="images/phosphor.png" width="100em">](https://github.com/sandlbn/Phosphor) |  
-| version [4.4.0](https://acid64.com/download)<br>(Windows only) | version [3.10.0](https://github.com/VICE-Team/svn-mirror/releases/tag/3.10.0) | player [2.16](https://github.com/libsidplayfp/sidplayfp/releases/tag/v2.16.0rc)<br>lib [2.16](https://github.com/libsidplayfp/libsidplayfp/releases/tag/v2.16.0rc) | [any version](https://github.com/sandlbn/Phosphor/releases) |  
-| up to 3 SIDs | up to 3 SIDs | up to 3 SIDs | up to 4 SIDs |  
+| Acid64 Pro | VSID(Vice) | (lib)sidplayfp | Phosphor | sidplay5 (macos) |  
+|:-:|:-:|:-:|:-:|:-:|  
+| [<img src="images/acid64.png" width="100em">](https://acid64.com/) | [<img src="images/vice.svg" width="100em">](https://sourceforge.net/projects/vice-emu/) | [<img src="images/libsidplayfp.png" width="100em">](https://github.com/libsidplayfp/) | [<img src="images/phosphor.png" width="100em">](https://github.com/sandlbn/Phosphor) | no logo |  
+| version [4.4.0+](https://acid64.com/download)<br>(Windows only) | version [3.10.0+](https://github.com/VICE-Team/svn-mirror/releases) | player [2.16+](https://github.com/libsidplayfp/sidplayfp/releases)<br>lib [2.16+](https://github.com/libsidplayfp/libsidplayfp/releases) | [any version](https://github.com/sandlbn/Phosphor/releases) | version [5.1.0+](https://github.com/Alexco500/sidplay5/releases) |  
+| up to 3 SIDs | up to 3 SIDs | multiboard | up to 4 SIDs | up to 4 SIDs |  
 
-Other:
-- [SidBerry](https://github.com/LouDnl/SidBerry) is a command line SID file player for Linux & Windows with up to 4 SIDs supported (Windows version is buggy).
+Other:  
+- [SidBerry](https://github.com/LouDnl/SidBerry_usbsid) is a command line SID file player for Linux & Windows with up to 4 SIDs supported (Windows version is buggy).  
+- My unofficial fork of [ultraSID](https://github.com/LouDnl/ultraSID_usbsid) has optional hardware output (build option).  
 - [TrueSID](https://csdb.dk/release/?id=259243) TrueSID is a Python based graphical SID player which utilizes JSIDPlay2 and / or SidplayFp to play SID tunes  
 
 #### Amiga SID players
-Real SID's on the Amiga? Why yes!
+Real SID's on the Amiga? Why yes!  
 - [erique](https://github.com/erique) and [koobo](https://github.com/koobo) have added support to [playsid](https://github.com/erique/playsid.library)  
 
 ## Commodore 64 emulators
@@ -117,18 +123,23 @@ Official support has been added to:
 | Vice | JSIDPlay2 | Denise |
 |:-:|:-:|:-:|  
 | [<img src="images/vice.svg" width="100em">](https://sourceforge.net/projects/vice-emu/) | [<img src="images/jsidplay2.png" width="100em">](https://haendel.ddns.net/~ken/#_latest_beta_versions) | [<img src="images/denise.png" width="100em">](https://sourceforge.net/projects/deniseemu/) |  
-| version [3.10.0](https://github.com/VICE-Team/svn-mirror/releases/tag/3.10.0) | version [4.13](https://sourceforge.net/projects/jsidplay2/files/jsidplay2/4.13/) | version [2.7](https://sourceforge.net/projects/deniseemu/) |  
-| up to 4 SIDs in x64sc | up to 4 SIDs | up to 4 SIDs |  
+| version [3.10.0+](https://github.com/VICE-Team/svn-mirror/releases) | version [4.13+](https://sourceforge.net/projects/jsidplay2/files/jsidplay2/) | version [2.7+](https://github.com/piciji/denise/releases) |  
+| multiboard in x64sc (r46516+) | up to 4 SIDs | up to 4 SIDs |  
 
 Others:
-- Unofficial support is added to a fork of [RetroDebugger](https://github.com/LouDnl/RetroDebugger), up to 4 SIDs are supported.
+- The [devel](https://github.com/slajerek/RetroDebugger/tree/devel) branch of [RetroDebugger](https://github.com/slajerek/RetroDebugger) has official support, up to 4 SIDs are supported. 
+- My fork of [RetroDebugger](https://github.com/LouDnl/RetroDebugger_usbsid) also has support, up to 4 SIDs are supported.
 
 ## Chiptune trackers using SID's
 Into creating chiptunes? USBSID-Pico is your board!
-- You should be able to use the ASID fork of [sidfactory2](https://github.com/Chordian/sidfactory2/tree/asid-support) without issues.  
+- [sidfactory2](https://github.com/Chordian/sidfactory2) has native USB and ASID support.  
 - When using Vice or RetroDebugger you can freely use applications like [SID-Wizard](https://sourceforge.net/projects/sid-wizard/) for music creation.  
-- There is also work being done in my forks of [GTUltra](https://github.com/LouDnl/GTUltra-USBSID) and [Goattracker2](https://github.com/LouDnl/goattracker2).  
-  Ask on Discord for latest binaries :)
+- There is also work being done in my forks (Ask on Discord for latest binaries):
+  - [loadtracker](https://github.com/LouDnl/loadtracker_usbsid)
+  - [GTUltra](https://github.com/LouDnl/GTUltra_usbsid)
+  - [Goattracker2](https://github.com/LouDnl/goattracker2_usbsid)
+  - [C64GrooveGoat](https://github.com/LouDnl/C64GrooveGoat_usbsid)
+  - [SIDwire](https://github.com/LouDnl/sidwire_usbsid)
 
 ## Driver code
 Want to create your own implementation? You can by using the driver code examples below
