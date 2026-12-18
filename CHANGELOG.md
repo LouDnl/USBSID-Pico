@@ -2,13 +2,6 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
-* Add MIDI UART in to `cfg_usbsid`
-  - read config byte 50, print `Midi UART in` and the `Board clock link (GPIO 17)` state, add `-mui N [GPIO]` to send `SET_MIDI_UART`
-* Force unacknowledged configuration after `RESET_CONFIG` on v1.5+
-  - set the confirmation state, switch the socket regulators off and save, with and without reboot, sockets stay off until acknowledged
-* Fix external clock detection on a line held high
-  - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
-  - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
 * Add "Newest uploads" view for SID Happens to web SID library
   - list tunes of uploads.json newest first, flat, above year folders
   - hide entry when uploads.json is missing or unusable
@@ -85,6 +78,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - refuse MIDI UART in and clock link sharing GPIO 17, disable both at boot when stored together
   - log MIDI UART in and board clock link state in config overview
   - move `RESET_MIDI_STATE` from 0x63 to 0x62, breaks that command for v0.9.0 tools and firmware
+* Add MIDI UART in to `cfg_usbsid`
+  - read config byte 50, print `Midi UART in` and the `Board clock link (GPIO 17)` state, add `-mui N [GPIO]` to send `SET_MIDI_UART`
 * Add SID SYNTH as second embedded C64 Midi application
   - add SID SYNTH by LukHash as second embedded C64 Midi application next to Cynthcart, selected with the new persisted `Midi.emulator_app` config item (0 Cynthcart, 1 SID SYNTH), the item shares its byte with `Midi.enabled` and older saved configs read 0
   - add the `C64App` enum and `embedded_c64app_str()` in `usbsid_constants`
@@ -161,6 +156,11 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Drop board FMOpl on the first SID of a socket that becomes a SIDKick-pico
   - set SID 1 to `Unknown` with a log warning after a chip type command or chip detection and at apply of a saved config
   - leave SID 2 as is and save nothing
+* Fix external clock detection on a line held high
+  - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
+  - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
+* Force unacknowledged configuration after `RESET_CONFIG` on v1.5+
+  - set the confirmation state, switch the socket regulators off and save, with and without reboot, sockets stay off until acknowledged
 * Keep the SID types read during a preset change with preset auto detection in RAM only
   - apply detected `6581`, `8580` and `FMOpl` types to clone sockets whose detected chip matches the configured chip, chip type, enable and dualsid stay as configured and `MOS` and `Unknown` sockets keep their SID types
   - warn when a detected chip differs from the configured clone chip
