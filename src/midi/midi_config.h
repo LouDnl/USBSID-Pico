@@ -214,10 +214,11 @@ uint16_t midi_channel_effective_mask(uint8_t channel);
  * to defaults - a slot's claimed position alone can't distinguish old
  * valid data from garbage once the ring has wrapped. */
 
-#define MIDI_CONFIG_MAGIC   0x4D494431u  /* 'MID1', fixed, independent of MAGIC_SMOKE */
+#define MIDI_CONFIG_MAGIC   0x4D494432u  /* 'MID2', independent of MAGIC_SMOKE, replaced 'MID1': blobs saved under 'MID1' load as invalid */
 #define MIDI_CONFIG_VERSION 4  /* bump on every blob layout change. Load
-                                   accepts v4 and the frozen v3 layout
-                                   (midi_config.c), anything else is skipped */
+                                   accepts v4, anything else is skipped. The
+                                   v3 path in midi_config.c is unreachable
+                                   since the magic changed */
 
 typedef struct {
   uint32_t magic;

@@ -130,6 +130,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - exit with 0 for done or help, 1 for a board or transport failure and 2 for a usage error or a refused command, the first failure sets it
   - refuse an option with a missing value, which crashed the tool
   - report unknown options with exit code 2
+* Change the MIDI config magic to `MID2`
+  - discards every saved MIDI config blob (CC map, channels, patches, arp tables), the v3 migration path is no longer reachable
 * Check firmware version before clone chip commands in cfg_usbsid
 * Comment out unused clone chip config in the web config tool
 * Credit Chordian and DeepSID for SID Happens tunes on web pages
