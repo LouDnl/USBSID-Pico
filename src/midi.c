@@ -545,9 +545,14 @@ static inline void midi_buffer_task(uint8_t buffer)
         midimachine.last_status = 0;  /* SysEx cancels running status */
         if (midimachine.bus == CLAIMED && midimachine.type == SYSEX) {
           dtype = sysex; /* Set data type to SysEx */
-          midimachine.streambuffer[midimachine.index] = buffer;
-          midimachine.index++;
-          process_sysex(midimachine.streambuffer, midimachine.index);
+          if (midimachine.index < count_of(midimachine.streambuffer)) {
+            midimachine.streambuffer[midimachine.index] = buffer;
+            midimachine.index++;
+            process_sysex(midimachine.streambuffer, midimachine.index);
+          } else { /* Longer than streambuffer: drop whole message */
+            usWRN("[MIDI] SysEx over %u bytes dropped\n", (unsigned)count_of(midimachine.streambuffer));
+            midimachine.index = 0;
+          }
           midimachine.bus = FREE;
           midimachine.type = NONE;
           midimachine.state = IDLE;

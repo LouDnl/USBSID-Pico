@@ -156,6 +156,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Drop board FMOpl on the first SID of a socket that becomes a SIDKick-pico
   - set SID 1 to `Unknown` with a log warning after a chip type command or chip detection and at apply of a saved config
   - leave SID 2 as is and save nothing
+* Fix a SysEx over 64 bytes writing past the stream buffer
+  - drop a SysEx that fills the 64 byte buffer instead of passing a truncated message to `process_sysex()`
 * Fix external clock detection on a line held high
   - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
   - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
