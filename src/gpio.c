@@ -152,13 +152,15 @@ int detect_clocksignal(void)
 {
   usPIN("Start external clock signal detection\n");
   uint clockpin = (usbsid_config.board_clock_link ? PHI2 : PHI1);
-  int c = 0, r = 0;
+  int c = 0, r = 0, highs = 0, lows = 0;
   gpio_init(clockpin);
   gpio_set_pulls(clockpin, false, true);
   for (int i = 0; i < 20; i++) {
-    r |= c = (read_bus(0) & bPIN(clockpin)) >> clockpin;
+    c = (read_bus(0) & bPIN(clockpin)) >> clockpin;
+    if (c) highs++; else lows++;
   }
-  usPIN("Result: %d: %s\n", r, (r == 0 ? "INTERNAL CLOCK" : "EXTERNAL CLOCK"));
+  r = ((lows >= 1) && (highs >= 2)) ? 1 : 0; /* A clock toggles, a stuck level is no clock */
+  usPIN("Result: %d (highs %d, lows %d): %s\n", r, highs, lows, (r == 0 ? "INTERNAL CLOCK" : "EXTERNAL CLOCK"));
   usPIN("End external clock signal detection\n");
   return r;  /* 1 if clock detected */
 }

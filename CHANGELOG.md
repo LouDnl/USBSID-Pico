@@ -2,6 +2,9 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
+* Fix external clock detection on a line held high
+  - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
+  - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
 * Add "Newest uploads" view for SID Happens to web SID library
   - list tunes of uploads.json newest first, flat, above year folders
   - hide entry when uploads.json is missing or unusable
