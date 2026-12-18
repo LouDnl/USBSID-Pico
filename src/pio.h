@@ -61,11 +61,11 @@
  * SM2: sm_rgbled  - (variable) RGB LED control (as LED but for RGB Boards only, unused otherwise) (vu_rgb.pio)
  * SM3: sm_clkcnt  - (fixed) PHI1 Clock cycle counter (cycle_counter.pio)
  * PIO2 (rp2350 only!)
- * On the pico2_w the BT & WiFi (when used) is offloaded to this PIO, with automatic free SM assignment
- * SM0: sm_uartrx  - (fixed) Uart RX (uart_rx.pio / uart.c) // ISSUE: The SM number is not defined, it's initialised static
- * SM1:
- * SM2:
- * SM3:
+ * On pico2_w with ENABLE_NET, CYW43 SPI (BT & WiFi) shares this PIO, with automatic free SM assignment (SM1-SM3)
+ * SM0: uart RX    - (fixed) Uart RX, MIDI in or SID writes (uart_rx.pio / uart.c), claimed before cyw43_arch_init
+ * SM1: (free, CYW43 SPI on pico2_w ENABLE_NET builds)
+ * SM2: (free)
+ * SM3: (free)
  */
 
  /* NOTICE: PIO <-> DMA information

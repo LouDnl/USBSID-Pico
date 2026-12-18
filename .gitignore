@@ -60,6 +60,8 @@
 !src/net
 !src/pio
 !src/sid
+!src/uart
+!src/uart/**
 !lib
 
 # non firmware related directories (and if applicable their contents)

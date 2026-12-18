@@ -30,6 +30,7 @@
 #include <gpio.h>
 #include <midi.h>
 #include <midi_config.h>
+#include <uart/midi_in.h>  /* midi_uart_pause/resume around flash saves */
 #include <sid.h>
 #include <bus.h>
 #include <dma.h>
@@ -654,7 +655,9 @@ void __no_inline_not_in_flash_func(write_config)(const Config* config)
   uint8_t config_data[CONFIG_SIZE] = {0};
   static_assert(sizeof(Config) < CONFIG_SIZE, "[CONFIG] SAVE ERROR: Config struct doesn't fit inside CONFIG_SIZE");
   memcpy(config_data, config, sizeof(Config));
+  midi_uart_pause();  /* Stop DIN in, flash access blocks its interrupt */
   int err = flash_safe_execute(write_config_lowlevel, config_data, 100);
+  midi_uart_resume();
   if (err) {
     usERR("Saving configuration: %d\n", err);
   }

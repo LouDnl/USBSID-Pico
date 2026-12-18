@@ -54,6 +54,12 @@ queue_t c64midi_queue;
 /* MIDI state machine (declared extern in midi.h) */
 midi_machine midimachine;
 
+/* SysEx owner and current input source (declared extern in midi.h) */
+volatile midi_owner_t midi_sysex_owner = MIDI_OWNER_NONE;
+volatile midi_owner_t midi_input_src = MIDI_OWNER_USB;
+/* time_us_32() of last USB MIDI packet read (declared extern in midi.h) */
+volatile uint32_t usb_midi_last_us = 0;
+
 /* Compile-time defaults, the CC map's starting point at boot until
  * midi_config_load() (midi_config.c) overwrites it from flash, if valid. */
 const midi_ccvalues midi_ccvalues_defaults = MIDI_DEFAULT_CCVALUES_INIT;
@@ -112,6 +118,7 @@ void midi_init(void)
   midimachine.index = 0;
   midimachine.midi_bytes = 3;
   midimachine.last_status = 0;
+  midi_sysex_owner = MIDI_OWNER_NONE;
 
   /* Clear stream buffers once */
   memset(midimachine.streambuffer, 0, sizeof midimachine.streambuffer);
@@ -489,6 +496,7 @@ static inline void dispatch_complete_message(void)
   midimachine.state = IDLE;
   midimachine.bus = FREE;
   midimachine.type = NONE;
+  midi_sysex_owner = MIDI_OWNER_NONE;  /* Bus free, no SysEx open */
   return;
 }
 
@@ -539,6 +547,7 @@ static inline void midi_buffer_task(uint8_t buffer)
           midimachine.index = 0;
           midimachine.streambuffer[midimachine.index] = buffer;
           midimachine.index++;
+          midi_sysex_owner = midi_input_src;  /* Source owns the parser until 0xF7 */
         }
         break;
       case 0xF7:  /* System Exclusive End of SysEx (EOX) */
@@ -556,6 +565,7 @@ static inline void midi_buffer_task(uint8_t buffer)
           midimachine.bus = FREE;
           midimachine.type = NONE;
           midimachine.state = IDLE;
+          midi_sysex_owner = MIDI_OWNER_NONE;
         }
         break;
       case 0xF1:  /* System Exclusive MIDI Time Code Qtr. Frame */

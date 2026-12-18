@@ -32,37 +32,63 @@
 #endif
 
 
-#ifdef USE_PIO_UART
-#if PICO_RP2350
-
 /* Default includes */
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <stdint.h>
+#include <stdbool.h>
 
-/* Pico libs */
+/* Pico libs, board header and SDK before gpio_defs.h pin macros */
 #include "pico/stdlib.h"
-#include "pico/multicore.h"
-#include "pico/util/queue.h"
-#include "pico/async_context_threadsafe_background.h"
-
-/* Pico hardware api's */
-#include "hardware/clocks.h"
 #include "hardware/pio.h"
-#include "hardware/uart.h"
+#include "gpio_defs.h" /* USE_PIO_UART undefined on PCB v1.5+ */
+
+
+#if PICO_RP2350
 
 /* PIO */
 #include "uart_rx.pio.h"
 
 
-/* What am I doing here? */
-#define UART_FIFO_SIZE 65535 /* TODO: Verify size */
+/* Receiver modes, exclusive at runtime: one state machine */
+typedef enum {
+  UART_MODE_NONE = 0,
+  UART_MODE_MIDI,
+  UART_MODE_SIDWRITE
+} uart_mode_t;
+
+/* Fixed state machine on pio2 */
+#define UART_RX_SM          0
+/* Sticky PIO flag raised by `irq 4 rel` in uart_rx.pio on SM0 */
+#define UART_RX_FRAMING_IRQ 4
+
+/* Byte queue size per mode, power of two */
+#define UART_QUEUE_SIZE_MIDI     256
+#define UART_QUEUE_SIZE_SIDWRITE 2048
+
+/* Called from RX interrupt after new bytes were queued */
+typedef void (*uart_rx_notify_t)(void);
 
 /* Functions from uart.c */
-void init_uart(void);
+bool uart_rx_start(uart_mode_t mode, uint pin, uint baud, uart_rx_notify_t notify);
+void uart_rx_stop(void);
+uart_mode_t uart_rx_mode(void);
+bool uart_rx_peek(uint8_t *byte);
+bool uart_rx_pop(uint8_t *byte);
+void uart_rx_discard(void);
+uint32_t uart_rx_last_us(void);
+uint32_t uart_rx_dropped(void);
+uint32_t uart_rx_poll_framing(void);
+void uart_rx_pause(void);
+void uart_rx_resume(void);
 
 #endif /* PICO_RP2350 */
-#endif /* USE_PIO_UART */
+
+
+#if defined(USE_PIO_UART) && PICO_RP2350
+/* Start SID write receiver, call on core 1 */
+void init_uart(void);
+#else
+static inline void init_uart(void) { }
+#endif
 
 
 #ifdef __cplusplus

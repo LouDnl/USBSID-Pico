@@ -86,6 +86,25 @@ typedef struct {
 /* Global MIDI state machine (defined in midi.c) */
 extern midi_machine midimachine;
 
+/* MIDI input source, a SysEx is never interleaved between sources */
+typedef enum {
+  MIDI_OWNER_NONE = 0,
+  MIDI_OWNER_USB,
+  MIDI_OWNER_UART
+} midi_owner_t;
+
+/* Source of the open SysEx, NONE while no SysEx is open, core 0 only */
+extern volatile midi_owner_t midi_sysex_owner;
+/* Source feeding the parser, set by each input before it feeds, core 0 only */
+extern volatile midi_owner_t midi_input_src;
+/* time_us_32() of last USB MIDI packet read, written by tud_midi_rx_cb, core 0 only */
+extern volatile uint32_t usb_midi_last_us;
+
+/**
+ * @brief Replay USB MIDI interfaces held back in the TinyUSB fifo, core 0 only (usbsid.c)
+ */
+void usb_midi_flush_pending(void);
+
 /* MIDI bytes for the C64 MIDI app in the onboard emulator (Cynthcart, SID SYNTH) */
 typedef struct {
   uint8_t data;

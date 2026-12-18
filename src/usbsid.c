@@ -36,6 +36,7 @@
 #include <bus.h>
 #include <stream.h>
 #include <uart.h>
+#include "uart/midi_in.h"
 #include <vu.h>
 #include <mcu.h>
 #include <sid.h>
@@ -585,6 +586,24 @@ static void rx_ring_drop(char kind)
 }
 
 /**
+ * @brief Replay USB MIDI interfaces held back in the TinyUSB fifo
+ *
+ * Calls tud_midi_rx_cb once per pending interface bit. A callback that
+ * holds again sets its bit again, no packet is lost.
+ */
+void usb_midi_flush_pending(void)
+{
+  if (midi_rx_pending) {
+    uint8_t m = midi_rx_pending;
+    midi_rx_pending = 0;
+    for (uint8_t i = 0; i < CFG_TUD_MIDI; i++) {
+      if (m & (1u << i)) tud_midi_rx_cb(i);
+    }
+  }
+  return;
+}
+
+/**
  * @brief Play the oldest queued packet, then refill from the fifos
  *
  * Runs from core0_loop after tud_task. Sets the same state the rx callbacks
@@ -614,13 +633,7 @@ static void rx_ring_task(void)
     rx_nested = false;
   }
   /* MIDI held back during the packet */
-  if (midi_rx_pending) {
-    uint8_t m = midi_rx_pending;
-    midi_rx_pending = 0;
-    for (uint8_t i = 0; i < CFG_TUD_MIDI; i++) {
-      if (m & (1u << i)) tud_midi_rx_cb(i);
-    }
-  }
+  usb_midi_flush_pending();
   /* Packets left in a fifo while the ring was full */
   if (tud_cdc_n_available(CDC1_ITF)) rx_ring_pull(cdc, CDC1_ITF);
   if (tud_cdc_n_available(CDC2_ITF)) rx_ring_pull(cdc, CDC2_ITF);
@@ -692,7 +705,8 @@ void tud_resume_cb(void)
  * @brief TinyUSB callback fired when MIDI data is available on an interface
  *
  * Drains all complete 4-byte MIDI packets from the given interface and
- * hands each to process_usb_midi_packet.
+ * hands each to process_usb_midi_packet. Holds packets in the fifo while
+ * a UART SysEx owns the parser.
  *
  * @param uint8_t itf
  */
@@ -702,9 +716,21 @@ void tud_midi_rx_cb(uint8_t itf)
     midi_rx_pending |= (uint8_t)(1u << itf);
     return;
   }
+#if MIDI_UART_AVAILABLE
+  if (midi_sysex_owner == MIDI_OWNER_UART) {  /* UART SysEx open: data waits in the fifo, flushed on release */
+    midi_rx_pending |= (uint8_t)(1u << itf);
+    return;
+  }
+#endif
   if (tud_midi_n_mounted(itf)) {
     uint8_t packet[4];
+#if MIDI_UART_AVAILABLE
+    midi_input_src = MIDI_OWNER_USB;
+#endif
     while (tud_midi_n_packet_read(itf, packet)) {  /* Loop as long as there are full packets available */
+#if MIDI_UART_AVAILABLE
+      usb_midi_last_us = time_us_32();  /* Stamp for USB SysEx timeout in midi_uart_task */
+#endif
       set_receivedata(true);
       process_usb_midi_packet(packet);
     }
@@ -1104,6 +1130,11 @@ void __us_noreturn core0_loop(void)
   while (1) {
     tud_task_ext(0, false);  /* equals tud_task(). The timout_ms is already at 0 and is _always_ discarded in osal_none.h */
     if (rx_ring_on) rx_ring_task();  /* Play one queued USB RX packet */
+#if MIDI_UART_AVAILABLE
+    midi_uart_task();  /* Serial MIDI in, runs with ring on or off */
+    /* Replay USB MIDI held while a UART SysEx owned the parser */
+    if __us_unlikely(midi_rx_pending && (midi_sysex_owner != MIDI_OWNER_UART)) usb_midi_flush_pending();
+#endif
     if __us_unlikely(inband_watch) inband_task();  /* In-band config mode */
 #if defined(USE_SID_STREAM)
     stream_task();  /* SID memory stream, own vendor interface */
@@ -1514,9 +1545,10 @@ int main()
     usERR("%s\n", config_error_str(err));
   };
 
-  /* Drop MIDI UART in and clock link when both claim GPIO 17 ~ before pin setup */
+  /* Drop MIDI UART in and clock link when both claim GPIO 17 ~ before pin setup
+   * ~ MIDI UART in is inert while the MIDI feature is disabled: no clash */
   #if MIDI_UART_AVAILABLE
-  if (midi_uart_link_conflict(usbsid_config.Midi.uart_in,
+  if (midi_uart_link_conflict((usbsid_config.Midi.uart_in && usbsid_config.Midi.enabled),
       usbsid_config.Midi.uart_pin, usbsid_config.board_clock_link)) {
     usERR("MIDI UART in and clock link share GPIO %u, disabling both\n",
       usbsid_config.Midi.uart_pin);
@@ -1594,6 +1626,21 @@ int main()
    * exists before anything could contend on it */
   usBOOT("Setup bus lock\n");
   bus_lock_init();
+
+  /* Start serial MIDI in: core 0 owns its RX IRQ, runs before any cyw43_arch_init */
+  #if MIDI_UART_AVAILABLE
+  if (usbsid_config.Midi.uart_in && !usbsid_config.Midi.enabled) {
+    usNFO("[NFO] MIDI UART in off, MIDI feature disabled\n");  /* No SM claim, no pin setup, no IRQ */
+  } else if (usbsid_config.Midi.uart_in) {
+    usBOOT("Initialise MIDI UART in\n");
+    midi_uart_init(usbsid_config.Midi.uart_pin);
+    if (midi_uart_active()) {
+      usNFO("[NFO] MIDI UART in active on GPIO %u\n", (uint)usbsid_config.Midi.uart_pin);
+    } else {
+      usERR("MIDI UART in failed to start on GPIO %u\n", (uint)usbsid_config.Midi.uart_pin);
+    }
+  }
+  #endif
 
   /* Start the VU */
   usBOOT("Initialise Vu\n");

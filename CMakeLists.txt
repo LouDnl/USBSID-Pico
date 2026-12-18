@@ -528,13 +528,27 @@ if(ONBOARD_EMULATOR EQUAL 1)
   set(FILENAMES ${FILENAMES_tmp})
 endif()
 
-### PIO Uart compilation additions
-if(USE_PIO_UART EQUAL 1)
-  add_compile_definitions(USE_PIO_UART=1)
+### UART core (PIO2 SM0 RX) with serial MIDI in, every RP2350 build
+if(${PICO_PLATFORM} MATCHES "^rp2350")
+  set(UART_CORE 1)
   set(SOURCEFILES
     ${SOURCEFILES}
     ${CMAKE_CURRENT_LIST_DIR}/src/uart.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/uart/midi_in.c
   )
+else()
+  set(UART_CORE 0)
+endif()
+
+### PIO Uart SID write protocol additions
+if(USE_PIO_UART EQUAL 1)
+  add_compile_definitions(USE_PIO_UART=1)
+  if(UART_CORE EQUAL 1)
+    set(SOURCEFILES
+      ${SOURCEFILES}
+      ${CMAKE_CURRENT_LIST_DIR}/src/uart/sidwrites.c
+    )
+  endif()
 endif()
 
 ### SID register stream additions, accepts 1 or ON
@@ -722,7 +736,7 @@ set(PIO_CLOCK_LINK  ${CMAKE_CURRENT_LIST_DIR}/src/pio/clock_link.pio)
 set(PIO_VU          ${CMAKE_CURRENT_LIST_DIR}/src/pio/vu.pio)
 set(PIO_RGB         ${CMAKE_CURRENT_LIST_DIR}/src/pio/vu_rgb.pio)
 set(PIO_COUNTER     ${CMAKE_CURRENT_LIST_DIR}/src/pio/cycle_counter.pio)
-if(USE_PIO_UART EQUAL 1)
+if(UART_CORE EQUAL 1)
 set(PIO_UART        ${CMAKE_CURRENT_LIST_DIR}/src/pio/uart_rx.pio)
 endif()
 
@@ -895,7 +909,7 @@ foreach(FILENAME LEDTYPE PCBVERSION IN ZIP_LISTS FILENAMES LEDTYPES PCBVERSIONS)
   pico_generate_pio_header(${BUILD} ${PIO_CLOCK} OUTPUT_DIR ${PIO_HEADER_DIR})
   pico_generate_pio_header(${BUILD} ${PIO_CLOCK_LINK} OUTPUT_DIR ${PIO_HEADER_DIR})
   pico_generate_pio_header(${BUILD} ${PIO_VU} OUTPUT_DIR ${PIO_HEADER_DIR})
-  if(USE_PIO_UART EQUAL 1)
+  if(UART_CORE EQUAL 1)
   pico_generate_pio_header(${BUILD} ${PIO_UART} OUTPUT_DIR ${PIO_HEADER_DIR})
   endif()
   pico_generate_pio_header(${BUILD} ${PIO_COUNTER} OUTPUT_DIR ${PIO_HEADER_DIR})

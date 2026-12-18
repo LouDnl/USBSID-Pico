@@ -26,6 +26,7 @@
 #include <globals.h>
 #include <config.h>
 #include <logging.h>
+#include <uart/midi_in.h>
 #ifdef USE_NET
 #include <net_wifi.h>
 #include <net_bluetooth.h>
@@ -113,7 +114,9 @@ static void __no_inline_not_in_flash_func(write_net_config)(const NetConfig* con
   uint8_t config_data[NETCONFIG_SIZE] = {0};
   static_assert(sizeof(NetConfig) < NETCONFIG_SIZE, "[NETCONFIG] SAVE ERROR: NetConfig struct doesn't fit inside NETCONFIG_SIZE");
   memcpy(config_data, config, sizeof(NetConfig));
+  midi_uart_pause();  /* No DIN receive while flash is busy */
   int err = flash_safe_execute(write_net_config_lowlevel, config_data, 100);
+  midi_uart_resume();
   if (err) {
     usERR("Saving network configuration: %d\n", err);
   }

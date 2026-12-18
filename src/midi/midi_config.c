@@ -30,6 +30,7 @@
 #include <midi_config.h>
 #include <midi.h>          /* midi_ccvalues_defaults */
 #include <midi_handler.h>  /* midi_handler_get_ccmap/set_ccmap/reset_ccmap */
+#include <uart/midi_in.h>  /* midi_uart_pause/resume around flash saves */
 
 
 midi_channel_cfg_t midi_channels[MAX_CHANNELS];
@@ -330,7 +331,9 @@ void midi_config_save(void)
   usCFG("[MIDI CONFIG] Saving to slot %u (sequence %u) at 0x%x\n",
     midi_saveid, blob->sequence, (FLASH_MIDICONFIG_OFFSET + (MIDICONFIG_SLOT_SIZE * midi_saveid)));
 
+  midi_uart_pause();  /* Stop DIN in, flash access blocks its interrupt */
   int err = flash_safe_execute(write_midi_config_lowlevel, midi_flash_write_buf.bytes, 100);
+  midi_uart_resume();
   if (err) {
     usERR("[MIDI CONFIG] Saving failed: %d\n", err);
     return;
@@ -539,7 +542,9 @@ void midi_config_reset(void)
 
   for (uint8_t slot = 0; slot < MIDICONFIG_SAVE_SLOTS; slot++) {
     uint32_t slot_offset = FLASH_MIDICONFIG_OFFSET + (MIDICONFIG_SLOT_SIZE * slot);
+    midi_uart_pause();  /* Stop DIN in, flash access blocks its interrupt */
     int err = flash_safe_execute(erase_one_midi_slot_lowlevel, (void *)(uintptr_t)slot_offset, 100);
+    midi_uart_resume();
     if (err) {
       usERR("[MIDI CONFIG] Erasing slot %u failed: %d\n", slot, err);
     }
