@@ -1154,6 +1154,10 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
     case RESET_CONFIG:
       usCFG("RESET_CONFIG\n");
       default_config(&usbsid_config);
+#if PCB_VERSION_INT >= 15
+      usbsid_config.need_confirmation = detected_sid_change = true; /* Force validation! */
+      voltage_state_off(); /* Sockets stay off until acknowledged */
+#endif
       save_config(&usbsid_config);
       if (buffer[1] != 0) {
         mcu_reset();

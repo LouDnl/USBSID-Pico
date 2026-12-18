@@ -2,6 +2,8 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
+* Force unacknowledged configuration after `RESET_CONFIG` on v1.5+
+  - set the confirmation state, switch the socket regulators off and save, with and without reboot, sockets stay off until acknowledged
 * Fix external clock detection on a line held high
   - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
   - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
