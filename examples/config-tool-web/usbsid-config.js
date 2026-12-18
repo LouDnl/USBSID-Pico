@@ -28,6 +28,7 @@ const cfgmap = {
   CFG_PRESET_AUTO_DETECT:   4,   /* value & 0x80, byte 0-6 = last preset */
   CFG_CLOCKLOCK:            5,
   CFG_EXT_CLOCK:            6,   /* external_clock boolean */
+  CFG_MIDI_UART:            50,  /* MIDI UART in: bit 7 enabled, bits 0-6 GPIO, 0 = unsupported */
   CFG_RX_RING:              59,  /* byte [59] = rx_ring, 0 or 1 */
   CFG_CLKRATE_H:            7,
   CFG_CLKRATE_M:            8,
@@ -194,6 +195,7 @@ function buildAllSelectOptions() {
   const sflp = get('sel-flipped');      if (sflp) buildSelectOptions(sflp, VA_ENABLED);
   const smix = get('sel-mixed');        if (smix) buildSelectOptions(smix, VA_ENABLED);
 
+  const smu = get('sel-midi-uart-en');  if (smu) buildSelectOptions(smu, VA_ENABLED);
   const srr = get('sel-rx-ring');       if (srr)  buildSelectOptions(srr, VA_ENABLED);
   const sib = get('sel-inband');        if (sib)  buildSelectOptions(sib, VA_ENABLED);
 
@@ -348,6 +350,8 @@ function presentConfig(cfgData) {
   /* Once config is loaded, remove glow from retrieve button */
   const btnRetrieve = document.getElementById('btn-retrieve-config');
   if (btnRetrieve) btnRetrieve.classList.remove('c64-btn-glow');
+
+  applyMidiUartUI(cfgData);
 
   usbsidSetStatus('Config loaded', 'green');
   return true;
@@ -585,6 +589,56 @@ function checkDebugMode() {
   if (panel) panel.classList.add('visible');
 }
 
+/* MIDI UART in (byte 50): hidden when 0 (RP2040 or older firmware) */
+function midiUartPins() {
+  const m = (typeof _pcbver === 'string' ? _pcbver : '').match(/(\d+)\.(\d+)/);
+  if (m) {
+    const v = parseInt(m[1], 10) * 100 + parseInt(m[2], 10);
+    if (v < 103) return [14, 15, 17, 26, 27, 28];
+    if (v === 103) return [14, 17, 26, 27, 28];
+  }
+  return [17];
+}
+
+function applyMidiUartUI(cfgData) {
+  const row = document.getElementById('row-midi-uart');
+  const enSel = document.getElementById('sel-midi-uart-en');
+  const pinSel = document.getElementById('sel-midi-uart-pin');
+  if (!row || !enSel || !pinSel) return;
+  const raw = cfgData[cfgmap.CFG_MIDI_UART] & 0xFF;
+  row.classList.toggle('c64-hidden', raw === 0);
+  if (raw === 0) return;
+  const en = (raw & 0x80) ? 1 : 0;
+  const gpio = raw & 0x7F;
+  const pins = midiUartPins();
+  if (gpio && pins.indexOf(gpio) < 0) pins.push(gpio);
+  pinSel.innerHTML = '';
+  pins.forEach(g => {
+    const o = document.createElement('option');
+    o.value = g; o.textContent = 'GPIO ' + g;
+    pinSel.appendChild(o);
+  });
+  pinSel.value = String(gpio || pins[0]);
+  enSel.value = String(en);
+  updateMidiUartLock(cfgData);
+}
+
+/* GPIO 17 clashes with clock link (byte 6 bit 1): block enabling on it */
+function updateMidiUartLock(cfgData) {
+  const enSel = document.getElementById('sel-midi-uart-en');
+  const pinSel = document.getElementById('sel-midi-uart-pin');
+  const note = document.getElementById('midi-uart-note');
+  if (!enSel || !pinSel || !cfgData) return;
+  const link = (cfgData[cfgmap.CFG_EXT_CLOCK] & 0x02) !== 0;
+  const wasOn = (cfgData[cfgmap.CFG_MIDI_UART] & 0x80) !== 0;
+  const clash = link && !wasOn && parseInt(pinSel.value, 10) === 17;
+  enSel.disabled = clash;
+  if (note) {
+    note.textContent = 'GPIO 17 is used by clock link. Turn it off with cfg_usbsid (-lclk 0) or the configtool.';
+    note.style.display = clash ? '' : 'none';
+  }
+}
+
 /* Init config UI */
 function initConfigUI() {
   buildAllSelectOptions();
@@ -610,6 +664,32 @@ function initConfigUI() {
       usbsidSetStatus('USB RX ringbuffer ' + (val ? 'enabled' : 'disabled') + ', saving and rebooting\u2026');
       setTimeout(() => (typeof reloadToCurrentTab === 'function' ? reloadToCurrentTab() : window.location.reload()), 3000);
     });
+  }
+
+  /* MIDI UART in: dedicated SET_MIDI_UART command; the firmware saves and
+   * reboots when the value changes: reconnect like the save + reboot button */
+  const selMuEn = document.getElementById('sel-midi-uart-en');
+  const selMuPin = document.getElementById('sel-midi-uart-pin');
+  if (selMuEn && selMuPin) {
+    const onMidiUart = async (ev) => {
+      const cfg = window._lastCfgData;
+      if (!cfg) return;
+      if (ev && ev.target === selMuPin) updateMidiUartLock(cfg);
+      if (!usbsidDevice.isOpen) { usbsidSetStatus('Not connected', 'red'); return; }
+      const raw = cfg[cfgmap.CFG_MIDI_UART] & 0xFF;
+      const prevEn = (raw & 0x80) ? 1 : 0;
+      const prevPin = raw & 0x7F;
+      const en = parseInt(selMuEn.value, 10);
+      const pin = parseInt(selMuPin.value, 10);
+      if (en === prevEn && (!en || pin === prevPin)) return;
+      if (!en && !prevEn) return;
+      await usbsidDevice.setMidiUart(en, en ? pin : prevPin);
+      usbsidSetStatus('MIDI UART in ' + (en ? 'enabled on GPIO ' + pin : 'disabled') + ', saving and rebooting\u2026');
+      if (usbsidDevice.isSerial) return;   /* serial retry reconnects and reloads the config */
+      setTimeout(() => (typeof reloadToCurrentTab === 'function' ? reloadToCurrentTab() : window.location.reload()), 3000);
+    };
+    selMuEn.addEventListener('change', onMidiUart);
+    selMuPin.addEventListener('change', onMidiUart);
   }
 
   /* In-band config mode: SET_INBAND applies at once, no reboot.  Persisted by

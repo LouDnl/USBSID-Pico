@@ -184,6 +184,7 @@ const SID_PLAYER_MUTED = 0xEA;
 const SID_PLAYER_TIME  = 0xEB;
 
 const CONFIG_ACK       = 0xFA;  /* Acknowledge the current configuration and switch on regulators (v1.5+ boards only) */
+const SET_MIDI_UART    = 0x63;  /* MIDI UART in (arg 0/1, arg 2 = GPIO); firmware saves + reboots when the value changes */
 const SET_RX_RING      = 0x83;  /* USB RX ringbuffer off/on (arg 0/1); firmware saves + reboots when the value changes */
 const SET_INBAND       = 0x8A;  /* In-band config mode off/on (arg 0/1); arg 2 = 1 saves config */
 const PRESET_DETECT    = 0xFE;  /* Silent socket detection when a preset is applied (arg 0/1, saved) */
@@ -1028,6 +1029,12 @@ class USBSIDDevice {
    * config and reboots when the value changes, same value is a no-op. */
   async setRxRing(val) {
     await this.configCmd(SET_RX_RING, val & 1);
+  }
+
+  /* MIDI UART in off/on on a GPIO. The firmware saves the config and reboots
+   * when the value changes. Disable keeps the stored pin. */
+  async setMidiUart(val, gpio) {
+    await this.configCmd(SET_MIDI_UART, val & 1, gpio & 0x7F);
   }
 
   /* In-band config mode off/on. val: 0 = off, 1 = on. save: 1 writes config

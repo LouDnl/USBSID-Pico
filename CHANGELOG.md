@@ -80,6 +80,8 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - move `RESET_MIDI_STATE` from 0x63 to 0x62, breaks that command for v0.9.0 tools and firmware
 * Add MIDI UART in to `cfg_usbsid`
   - read config byte 50, print `Midi UART in` and the `Board clock link (GPIO 17)` state, add `-mui N [GPIO]` to send `SET_MIDI_UART`
+* Add MIDI UART in to the web config tool
+  - add a MIDI UART in row with a per PCB GPIO list, hidden when byte 50 is 0, enable disabled while the clock link holds GPIO 17
 * Add serial MIDI in on a GPIO for RP2350A boards
   - add `src/uart.c` as UART receive core on pio2 SM0 with a 256 byte queue that drops and counts when full, move the SID write protocol into `src/uart/sidwrites.c`
   - add `src/uart/midi_in.c`: packetize 31250 baud DIN MIDI into USB MIDI packets with running status and realtime bytes, feed the existing MIDI parser from `core0_loop()`
