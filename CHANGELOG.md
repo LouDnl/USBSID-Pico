@@ -2,6 +2,8 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
+* Add MIDI UART in to `cfg_usbsid`
+  - read config byte 50, print `Midi UART in` and the `Board clock link (GPIO 17)` state, add `-mui N [GPIO]` to send `SET_MIDI_UART`
 * Force unacknowledged configuration after `RESET_CONFIG` on v1.5+
   - set the confirmation state, switch the socket regulators off and save, with and without reboot, sockets stay off until acknowledged
 * Fix external clock detection on a line held high

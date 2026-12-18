@@ -1013,6 +1013,10 @@ void set_cfg_from_buffer(const uint8_t * buff, size_t len)
       case 43:
         usbsid_config.RGBLED.sid_to_use = buff[i];
         break;
+      case CFG_IDX_MIDI_UART:
+        usbsid_config.Midi.uart_in = ((buff[i] >> 7) & 0b1);
+        usbsid_config.Midi.uart_pin = (buff[i] & 0x7F);
+        break;
       case 51:
         usbsid_config.Cdc.enabled = buff[i];
         break;
@@ -1439,7 +1443,7 @@ void print_config(void)
   printf("  Clock settings:\n");
   printf("    %s C64 clockrate = %d\n",
     intext[(int)usbsid_config.external_clock], (int)usbsid_config.clock_rate);
-  printf("    Clock link = %s\n",
+  printf("    Board clock link (GPIO 17) = %s\n",
     enabled[(int)usbsid_config.board_clock_link]);
   printf("    Clock rate = %s\n",
     locked[(int)usbsid_config.lock_clockrate]);
@@ -1512,6 +1516,10 @@ void print_config(void)
     enabled[(int)usbsid_config.WebUSB.enabled]);
   printf("  Midi feature =  %s\n",
     enabled[(int)usbsid_config.Midi.enabled]);
+  if (usbsid_config.Midi.uart_pin)
+    printf("  Midi UART in = %s on GPIO %u\n",
+      enabled[(int)usbsid_config.Midi.uart_in], (unsigned)usbsid_config.Midi.uart_pin);
+  else printf("  Midi UART in not supported\n");
   printf("  ASID feature = %s\n",
     enabled[(int)usbsid_config.Asid.enabled]);
   if (fw_has_rxring()) printf("  USB RX ringbuffer = %s\n", enabled[(int)usbsid_config.rx_ring]);
@@ -2593,6 +2601,8 @@ void print_help_midi(void)
   printf("¹ -mls,     --midi-load-state   : Load the saved MIDI config (channels, patches, arp tables, CC map) from flash\n");
   printf("¹ -mss,     --midi-save-state   : Save the current MIDI config to flash\n");
   printf("¹ -mrs,     --midi-reset-state  : Reset the MIDI config to defaults and erase all saved MIDI config slots\n");
+  printf("¹ -mui N [GPIO], --midi-uart-in N [GPIO]: Set MIDI UART in off (0) or on (1), default GPIO 17 (RP2350A only!)\n");
+  printf("                                  The board saves and reboots when the setting changes\n");
   printf("¹ -sapp N,  --set-c64-app N     : Set and save the embedded C64 MIDI app (embedded emulator only!)\n");
   printf("                                  0: %s, 1: %s\n", c64_midiapps[0], c64_midiapps[1]);
   printf("¹ -startapp [N], --start-c64-app: Start the configured C64 MIDI app (embedded emulator only!)\n");
@@ -3002,6 +3012,33 @@ void config_usbsidpico(int argc, char **argv)
       printf("Resetting MIDI config to defaults and erasing its flash slots\n");
       write_config_command(RESET_MIDI_STATE, 0x0, 0x0, 0x0, 0x0);
       continue;
+    }
+    if (!strcmp(argv[param_count], "-mui") || !strcmp(argv[param_count], "--midi-uart-in")) {
+      param_count++;
+      if (param_count >= argc) {
+        printf("-mui requires a value: 0 or 1\n");
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
+      int uin = atoi(argv[param_count]);
+      if (uin > 1 || uin < 0) {
+        printf("%d is not a correct MIDI UART in option, use 0 or 1\n", uin);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
+      int upin = 17;
+      if ((param_count + 1 < argc) && isdigit((unsigned char)argv[param_count + 1][0])) {
+        upin = atoi(argv[++param_count]);
+        if (upin < 0 || upin > 29) {
+          printf("%d is not a correct GPIO\n", upin);
+          cfg_fail(CFG_EXIT_USAGE);
+          goto exit;
+        }
+      }
+      flush_pending_save();
+      printf("MIDI UART in set to '%s' on GPIO %d, the board saves and reboots when the value changes\n", enabled[uin], upin);
+      write_config_command(SET_MIDI_UART, uin, upin, 0x0, 0x0);
+      break;
     }
     if (!strcmp(argv[param_count], "-sapp") || !strcmp(argv[param_count], "--set-c64-app")) {
       if (++param_count >= argc) {

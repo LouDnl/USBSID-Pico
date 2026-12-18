@@ -230,6 +230,8 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -mls,     --midi-load-state   : Load the saved MIDI config (channels, patches, arp tables, CC map) from flash
 ¹ -mss,     --midi-save-state   : Save the current MIDI config to flash
 ¹ -mrs,     --midi-reset-state  : Reset the MIDI config to defaults and erase all saved MIDI config slots
+¹ -mui N [GPIO], --midi-uart-in N [GPIO]: Set MIDI UART in off (0) or on (1), default GPIO 17 (RP2350A only!)
+                                  The board saves and reboots when the setting changes
 ¹ -sapp N,  --set-c64-app N     : Set and save the embedded C64 MIDI app (embedded emulator only!)
                                   0: Cynthcart, 1: SID SYNTH
 ¹ -startapp [N], --start-c64-app: Start the configured C64 MIDI app (embedded emulator only!)

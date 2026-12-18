@@ -172,7 +172,9 @@ typedef struct Config {
     /* bool buffered : 1; */           /* Enable/Disable ASID buffering by default (protocal can enable this) */
   } Asid;                        /* 7 */
   struct {
+    uint8_t uart_pin;            /* READ_CONFIG byte 50 bits 0-6, 0 = not supported */
     bool enabled : 1;
+    bool uart_in : 1;            /* READ_CONFIG byte 50 bit 7 */
   } Midi;                        /* 8 */
   struct {
     int sidno;                   /* 0 = disabled, saves the sidno of the sid set to FMOpl */
@@ -246,7 +248,9 @@ typedef struct Config {
     /* .buffered = false */ \
   }, \
   .Midi = { \
-    .enabled = true \
+    .uart_pin = 0, \
+    .enabled = true, \
+    .uart_in = false \
   }, \
   .FMOpl = { \
     .sidno = 0, \
