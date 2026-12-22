@@ -1286,6 +1286,9 @@ void __us_noreturn core1_loop(void)
         }
       } else {
         if (is_prg) {
+          /* Apply board SID layout before load, a PRG has no header and starts in this call */
+          usplayer_set_sid_config(cfg.numsids,cfg.sids_one,cfg.sids_two,cfg.fmopl_sid);
+          usplayer_set_prg_sids(cfg.numsids);
           usplayer_upload_finish_prg(false); /* Load PRG without auto looping */
         } else {
           usplayer_upload_finish_tune(tuneno);

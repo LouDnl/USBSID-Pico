@@ -175,6 +175,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Fix external clock detection on a line held high
   - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
   - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
+* Fix onboard player using SID layout of previous file for an uploaded PRG/P00
+  - set SID count and addresses from socket configuration before a program starts
+  - apply socket layout and FMOpl SID to a PRG/P00 too
 * Force unacknowledged configuration after `RESET_CONFIG` on v1.5+
   - set the confirmation state, switch the socket regulators off and save, with and without reboot, sockets stay off until acknowledged
 * Keep the SID types read during a preset change with preset auto detection in RAM only
