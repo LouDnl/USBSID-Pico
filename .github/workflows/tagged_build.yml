@@ -428,7 +428,8 @@ jobs:
     name: Upload tools
     needs: [create_release, build-tools]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/d')
+    # Runs with failed tools too, tools.zip then holds what was built
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/d') && needs.create_release.result == 'success' }}
     steps:
       - name: Download Tools Artifacts
         uses: actions/download-artifact@v7
@@ -446,6 +447,19 @@ jobs:
         with:
           script: |
             const fs = require('fs');
+            // A re-run of failed jobs replaces tools.zip
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: '${{ needs.create_release.outputs.release_id }}'
+            });
+            for (const asset of assets.filter((a) => a.name === 'tools.zip')) {
+              await github.rest.repos.deleteReleaseAsset({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                asset_id: asset.id
+              });
+            }
             await github.rest.repos.uploadReleaseAsset({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -456,19 +470,33 @@ jobs:
 
   publish_release:
     name: Publish Release
-    needs: [create_release, build, upload-tools]
+    needs: [create_release, build, build-tools, upload-tools]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/d')
+    # Runs with failed builds too, a release then holds what was built.
+    # Re-run failed jobs adds missing downloads later
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/d') && needs.create_release.result == 'success' }}
     steps:
       - uses: actions/github-script@v8
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           retries: 3
           script: |
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: ${{ needs.create_release.outputs.release_id }}
+            });
+            if (assets.length === 0) {
+              core.setFailed('No downloads were built, release stays a draft');
+              return;
+            }
+            const results = ['${{ needs.build.result }}', '${{ needs.build-tools.result }}', '${{ needs.upload-tools.result }}'];
+            const complete = results.every((r) => r === 'success');
             await github.rest.repos.updateRelease(
               {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 release_id: ${{ needs.create_release.outputs.release_id }},
+                body: complete ? '' : '**One or more builds failed, their downloads are missing.**',
                 draft: false
               });

@@ -214,6 +214,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - use `UPLOAD_FILE_PRG` for the PRG upload check in `config.c`
   - include `usbsid_protocol.h` in the config tool example and remove its duplicated command, sub-command and `SOCKET_BUFFER_SIZE` definitions from `cfg_usbsid.h`
   - replace the local file type enum in `send_sid.c` with the `USBSID_UPLOAD_FILE_*` macros from `USBSIDInterface.h`
+* Publish a tagged build with failed platforms too, with the downloads that were built
+  - upload `tools.zip` with the tools that were built, replace it on a re-run
+  - keep the release a draft when nothing was built
 * Raise the NSD buffers on RP2350 to absorb WiFi latency
   - RP2350 (Pico 2 W, Pico 2 USB net): accept packet payloads of up to 16384 bytes, grow the write ring to 16384 entries, raise its TCP receive window to 16 segments, report BUSY above about 600 ms of queued cycles and accept writes again below about 500 ms
   - RP2040 (Pico W), not increased: keep 1024 byte payloads, 4096 ring entries, an 8 segment TCP receive window and BUSY above about 160 ms with writes accepted again below about 120 ms
