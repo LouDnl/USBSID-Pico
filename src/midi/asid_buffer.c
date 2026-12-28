@@ -138,11 +138,10 @@ void set_base_rate(uint16_t rate)
  * - 3-SID: rate = base_rate / 3
  * - 4-SID: rate = base_rate / 4
  * - Fast CIA-timed 2-SID: can need up to base_rate / 6
- * Not working, the buffer overflows:
- * - 7x speed SID tunes: can need up to base_rate / 7 (Callapse_to_Center.sid Mibri)
+ * - 7x speed SID tunes: can need up to base_rate / 7 (Collapse_to_Center.sid Mibri)
  *
- * Allow rate to go as low as base_rate / 6 (~17%) for fast
- * CIA-timed multi-SID tunes.
+ * Allow rate to go as low as base_rate / 16, the highest speed ASID knows.
+ * Players can send the frame time of 1x speed for a faster tune.
  */
 static uint32_t clamp_to_base_rate(uint32_t rate)
 {
@@ -151,9 +150,9 @@ static uint32_t clamp_to_base_rate(uint32_t rate)
   }
 
   /* Asymmetric bounds:
-   * - Minimum: base_rate / 6 (for fast CIA-timed multi-SID)
+   * - Minimum: base_rate / 16 (for fast CIA-timed tunes)
    * - Maximum: base_rate * 1.2 (20% slower is plenty) */
-  uint32_t min_rate = base_rate / 6;
+  uint32_t min_rate = base_rate / 16;
   if (min_rate < 1000) min_rate = 1000;  /* Absolute minimum */
 
   uint32_t max_rate = base_rate + (base_rate / 5);  /* +20% */
