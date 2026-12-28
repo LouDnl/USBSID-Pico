@@ -2,22 +2,6 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
-* Fix the ASID buffer writing past its end when it grows
-  - move the tail of wrapped data to the new end when the start portion does not fit in the added space
-  - keep the write index inside the buffer and hold the buffer IRQ during the move
-* Fix silent ASID after a size reset of a grown buffer
-  - move unread data to the start of the buffer when its size goes back to default, drop it only if it does not fit
-* Fix garbled ASID playback after a full buffer
-  - drop a whole write or a whole frame when there is no room, never a part of it
-* Fix ASID writing to a stopped buffer when a tune resumes after a pause
-  - start the buffer on messages for SID 2, 3, 4 and FMOpl too, not only for SID 1
-  - keep the buffer IRQ from stopping the buffer while a message is written
-* Fix fast ASID tunes that start slow and lose notes after some seconds
-  - follow players up to 16x speed, it was 6x at most
-* Fix a tone that keeps ringing after an ASID player pauses
-  - play the last two frames of the buffer 50 ms after a player goes quiet, they were never played
-* Fix a tone that can ring on after ASID play stop
-  - stop the buffer before the SID registers are reset, a queued frame could play after it
 * Add "Newest uploads" view for SID Happens to web SID library
   - list tunes of uploads.json newest first, flat, above year folders
   - hide entry when uploads.json is missing or unusable
@@ -84,10 +68,10 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - drop writes to other slots and mute SIDs while config mode is on
   - leave config mode on exit write, 5 s idle, SID reset and USB reset
   - add reply type M to write_back_data
-* Add in-band config option to web config tool
-  - show and set in-band config mode, disabled for firmware older than 0.9.1
 * Add in-band config option to config tool
   - add `-inband` flag and `inband` ini key, needs firmware 0.9.1
+* Add in-band config option to web config tool
+  - show and set in-band config mode, disabled for firmware older than 0.9.1
 * Add MIDI UART in config settings for RP2350A boards
   - add `Midi.uart_in` and `Midi.uart_pin` with per PCB pin table, default off on GPIO 17
   - add `SET_MIDI_UART` (0x63), `BOARD_MIDIUART` (18) and `CFG_IDX_MIDI_UART` (byte 50)
@@ -186,14 +170,6 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Drop board FMOpl on the first SID of a socket that becomes a SIDKick-pico
   - set SID 1 to `Unknown` with a log warning after a chip type command or chip detection and at apply of a saved config
   - leave SID 2 as is and save nothing
-* Fix a SysEx over 64 bytes writing past the stream buffer
-  - drop a SysEx that fills the 64 byte buffer instead of passing a truncated message to `process_sysex()`
-* Fix external clock detection on a line held high
-  - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
-  - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
-* Fix onboard player using SID layout of previous file for an uploaded PRG/P00
-  - set SID count and addresses from socket configuration before a program starts
-  - apply socket layout and FMOpl SID to a PRG/P00 too
 * Force unacknowledged configuration after `RESET_CONFIG` on v1.5+
   - set the confirmation state, switch the socket regulators off and save, with and without reboot, sockets stay off until acknowledged
 * Keep the SID types read during a preset change with preset auto detection in RAM only
@@ -271,6 +247,15 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Fix a parallel build race on the PIO headers
   - generate the PIO headers of each firmware target into its own `pio/<target>/` build directory, targets no longer rewrite a shared header while another one compiles
 * Fix a SIDEmu ID read writing past the end of its buffer, store at most 16 characters
+* Fix a SysEx over 64 bytes writing past the stream buffer
+  - drop a SysEx that fills the 64 byte buffer instead of passing a truncated message to `process_sysex()`
+* Fix a tone that can ring on after ASID play stop
+  - stop the buffer before the SID registers are reset, a queued frame could play after it
+* Fix a tone that keeps ringing after an ASID player pauses
+  - play the last two frames of the buffer 50 ms after a player goes quiet, they were never played
+* Fix ASID writing to a stopped buffer when a tune resumes after a pause
+  - start the buffer on messages for SID 2, 3, 4 and FMOpl too, not only for SID 1
+  - keep the buffer IRQ from stopping the buffer while a message is written
 * Fix crashes and wrong config fields in `cfg_usbsid`
   - use a matching socket struct type for `-sock` options, the old type read and changed wrong fields of a config copy
   - stop an out of bounds loop in `-command fe`, which wrote and printed past its 63 byte buffer
@@ -286,11 +271,18 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - refuse `-config` with more than 62 values with exit code 2 and without sending the frame, longer input wrote past its 64 byte buffer
   - stop `-import` and `-export` from reading before the start of file names shorter than 4 characters
   - bound the SIDKick-pico version print to its 32 byte buffer
+* Fix external clock detection on a line held high
+  - report an external clock only with 1 or more low and 2 or more high samples out of 20, a stuck level falls back to the internal clock
+  - log the high and low counts, fixes the clock link freezing SID detection when GPIO 17 idles high
+* Fix fast ASID tunes that start slow and lose notes after some seconds
+  - follow players up to 16x speed, it was 6x at most
 * Fix FPGASID diag readback values
   - read select pins from diag register $0E instead of $0D (PCA revision)
   - reset static clock period sum before each loop of 10 reads, a leftover value corrupted reply bytes 12..13 and printed clock
   - carry full 8 byte unique id in reply bytes 14..21
   - move slot bytes to 22..33 (SID1 A, SID2 A, SID1 B, SID2 B), bytes 34..61 are zero and reply length stays 64 bytes
+* Fix garbled ASID playback after a full buffer
+  - drop a whole write or a whole frame when there is no room, never a part of it
 * Fix NSD timing, reset and stop behavior to follow the protocol
   - take one cycle off the delay of every write and read the NSD server plays, the PIO delay timer waits the delay plus one cycle, a client delay then equals the delay between two events
   - keep the BUSY cycle accounting on the client delay
@@ -298,9 +290,17 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - mute the SID chips and clear the FM OPL device when a session closes, not only on FLUSH
   - answer TRY_SET_FM_OPL in protocol order: OK for a state change that is none, ERROR when enabling without an FM OPL socket, BUSY until quiescent, then reset the chip on enable and clear it on disable
 * Fix off-by-one in READ_CLONECHIP chip type check
+* Fix onboard player using SID layout of previous file for an uploaded PRG/P00
+  - set SID count and addresses from socket configuration before a program starts
+  - apply socket layout and FMOpl SID to a PRG/P00 too
 * Fix regex tag catching in release workflows by changing them to globs
 * Fix SID clock side-set setup without clock link
+* Fix silent ASID after a size reset of a grown buffer
+  - move unread data to the start of the buffer when its size goes back to default, drop it only if it does not fit
 * Fix the ARMSID configuration read sending `F` (0x46) instead of 0x49 to `$1e` for type, voltage and filter queries
+* Fix the ASID buffer writing past its end when it grows
+  - move the tail of wrapped data to the new end when the start portion does not fit in the added space
+  - keep the write index inside the buffer and hold the buffer IRQ during the move
 * Fix the firmware config check resetting a saved NTSC2 clock rate (1022730) to its default and rebooting
 * Fix the FMOpl write of `cfg_usbsid`
   - send the FMOpl SID number derived from imported socket SID types on a config import, which cleared this assignment before
