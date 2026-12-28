@@ -12,6 +12,10 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Fix ASID writing to a stopped buffer when a tune resumes after a pause
   - start the buffer on messages for SID 2, 3, 4 and FMOpl too, not only for SID 1
   - keep the buffer IRQ from stopping the buffer while a message is written
+* Fix a tone that keeps ringing after an ASID player pauses
+  - play the last two frames of the buffer 50 ms after a player goes quiet, they were never played
+* Fix a tone that can ring on after ASID play stop
+  - stop the buffer before the SID registers are reset, a queued frame could play after it
 * Add "Newest uploads" view for SID Happens to web SID library
   - list tunes of uploads.json newest first, flat, above year folders
   - hide entry when uploads.json is missing or unusable

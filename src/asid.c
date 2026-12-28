@@ -504,11 +504,11 @@ void decode_asid_message(uint8_t* buffer, int size)
       break;
     case 0x4D:  /* Play stop */
       usASID("Play stop\n");
-      reset_sid_registers();
       if (!default_order) reset_asid_to_writeorder();
       if (buffer_started) set_buffer_rate(usbsid_config.refresh_rate);
       ring_buffer_reset_size();  /* Reset buffer to default size */
       if (buffer_started) deinit_asid_buffer(); /* Stop buffer on play stop */
+      reset_sid_registers();  /* After the buffer stops, a queued frame would start the tone again */
       midimachine.bus = FREE;
       break;
     case 0x30:  /* Write order timing (order and delay between individual SID register writes, to closely match the C64 driver used) */

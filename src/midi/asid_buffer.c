@@ -58,6 +58,7 @@ static bool buffer_sm_claimed = false;
 #define ARRIVAL_HISTORY_SIZE 8
 #define MULTISID_TIMEOUT_FRAMES 30  /* Reset to 1-SID after this many frames without SID2+ */
 #define NOWRITES_TIMEOUT_FRAMES 100  /* Disable everything after this amount of frames */
+#define NOWRITES_DRAIN_CYCLES 50000  /* Play what is left in the buffer after this amount of cycles, ~50 ms */
 
 static bool still_receiving = false; /* IRQ */
 static uint32_t arrival_times[ARRIVAL_HISTORY_SIZE];
@@ -92,6 +93,7 @@ typedef struct {
   uint8_t * __restrict__ ringbuffer;
 } ring_buffer_t;
 static ring_buffer_t __not_in_flash("asid_buffer") asid_ringbuffer;
+volatile static bool ring_draining = false;  /* Sender went quiet, play until the buffer is empty */
 
 /* Dynamic ring buffer sizing */
 static const uint16_t RING_SIZE_MIN = (10 * 224);       /* 2240 bytes - minimum size */
@@ -464,7 +466,10 @@ void __not_in_flash_func(buffer_irq_handler)(void)
   if(asid_ringbuffer.ring_read != asid_ringbuffer.ring_write) {
     // if (current_diff > (diff_size + (28 * 4))) {  // Ensure diff_size bytes remain after reading
     /* Only consume if enough data is present AND the level stays above minimum */
-    if (current_diff > diff_size) {  // Ensure diff_size bytes remain after reading
+    /* Or the sender went quiet: its last frames silence the SIDs on pause and must not stay behind */
+    if (!still_receiving && (((uint32_t)frames_since_nowrites * corrected_rate) >= NOWRITES_DRAIN_CYCLES)) ring_draining = true;
+    if (current_diff < (4 * ASID_FRAME_WRITES_MAX)) ring_draining = false;  /* Less than a whole frame */
+    if ((current_diff > diff_size) || ring_draining) {  // Ensure diff_size bytes remain after reading
       bool bus_claimed = bus_try_claim(BUS_OWNER_MIDI); /* USB still wins if it's active, see bus.c */
       for (size_t pos = 0; pos < 28; pos++) {
         uint8_t reg = ring_get();
@@ -477,6 +482,8 @@ void __not_in_flash_func(buffer_irq_handler)(void)
       }
       if (bus_claimed) bus_release(BUS_OWNER_MIDI);
     }
+  } else {
+    ring_draining = false;
   }
 
   if (!still_receiving) {
@@ -626,6 +633,7 @@ void set_buffer_rate(uint16_t rate)
 static void ring_buffer_reset(void)
 {
   asid_ringbuffer.ring_read = asid_ringbuffer.ring_write = 0;
+  ring_draining = false;
   return;
 }
 
