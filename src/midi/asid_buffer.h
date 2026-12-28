@@ -35,6 +35,9 @@
 #include <stdint.h>
 
 
+/* Frames without writes, the buffer IRQ stops the buffer at its limit */
+extern volatile uint8_t frames_since_nowrites;
+
 /* Functions from asid_buffer.c */
 uint32_t track_asid_arrival(void);
 void     adjust_buffer_rate_dynamic(uint32_t target_rate);
@@ -44,6 +47,7 @@ void     set_buffer_rate(uint16_t rate);
 void     update_sid_count(uint8_t sid_num);
 void     init_buffer_pio(void);
 void     stop_buffer_pio(void);
+bool     ring_would_overflow(void);
 void     asid_ring_write(uint8_t reg, uint8_t val, uint16_t c);
 void     asid_ring_init(void);
 void     asid_ring_deinit(void);

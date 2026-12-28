@@ -2,6 +2,16 @@
 Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releases) for more information on version changes
 
 #### Version: Unreleased
+* Fix the ASID buffer writing past its end when it grows
+  - move the tail of wrapped data to the new end when the start portion does not fit in the added space
+  - keep the write index inside the buffer and hold the buffer IRQ during the move
+* Fix silent ASID after a size reset of a grown buffer
+  - move unread data to the start of the buffer when its size goes back to default, drop it only if it does not fit
+* Fix garbled ASID playback after a full buffer
+  - drop a whole write or a whole frame when there is no room, never a part of it
+* Fix ASID writing to a stopped buffer when a tune resumes after a pause
+  - start the buffer on messages for SID 2, 3, 4 and FMOpl too, not only for SID 1
+  - keep the buffer IRQ from stopping the buffer while a message is written
 * Add "Newest uploads" view for SID Happens to web SID library
   - list tunes of uploads.json newest first, flat, above year folders
   - hide entry when uploads.json is missing or unusable

@@ -81,6 +81,7 @@ volatile uint32_t irq_prev_at = 0;
 /* Ring buffer */
 static uint8_t ring_get(void);
 static int ring_diff(void);
+void ring_buffer_reset_size(void);
 static const uint8_t ASID_FRAME_WRITES_MAX = 28;
 volatile uint16_t corrected_rate = 0;
 const uint8_t diff_size = (2 * (4 * ASID_FRAME_WRITES_MAX)); /* = 224 bytes | 112 bytes == 1 frame, was 64 bytes */
@@ -188,7 +189,7 @@ uint32_t track_asid_arrival(void)
       sid_count_estimate = 1;
       frames_since_multisid = 0;
       base_rate = 0;  /* Reset base rate for new auto-detection */
-      ring_size = RING_SIZE_DEFAULT;  /* Reset buffer size for new tune */
+      ring_buffer_reset_size();  /* Reset buffer size for new tune */
       for (int i = 0; i < ARRIVAL_HISTORY_SIZE; i++) {
         arrival_times[i] = 0;
       }
@@ -247,7 +248,11 @@ uint32_t track_asid_arrival(void)
  *
  * Handles wrapped ring buffer by relocating data:
  * - If write >= read: data is contiguous, extend size
- * - If write < read: data wrapped, need to move the tail portion
+ * - If write < read: data wrapped, close the gap that opens at the old end
+ *   - Start portion [0..write) fits in the added space: move it behind the tail portion
+ *   - It does not fit: move the tail portion [read..ring_size) to the new end
+ *
+ * The buffer IRQ is held during the move, it reads and updates the same indexes
  */
 static bool ring_buffer_grow(void)
 {
@@ -259,20 +264,26 @@ static bool ring_buffer_grow(void)
   if (new_size > RING_SIZE_MAX) {
     new_size = RING_SIZE_MAX;
   }
+  const uint16_t added = new_size - ring_size;
 
-  /* Handle wrapped data: relocate the portion at the start of buffer */
+  if (buffer_irq_started) irq_set_enabled(pio_irq, false);
+
   if (asid_ringbuffer.ring_write < asid_ringbuffer.ring_read) {
-    /* Data is in two segments: [read..ring_size) and [0..write)
-     * Move [0..write) to [ring_size..ring_size+write) to make it contiguous */
-    if (asid_ringbuffer.ring_write > 0) {
+    if (asid_ringbuffer.ring_write < added) {
       memmove(&asid_ringbuffer.ringbuffer[ring_size],
               &asid_ringbuffer.ringbuffer[0],
               asid_ringbuffer.ring_write);
-      asid_ringbuffer.ring_write = ring_size + asid_ringbuffer.ring_write;
+      asid_ringbuffer.ring_write += ring_size;
+    } else {
+      memmove(&asid_ringbuffer.ringbuffer[asid_ringbuffer.ring_read + added],
+              &asid_ringbuffer.ringbuffer[asid_ringbuffer.ring_read],
+              ring_size - asid_ringbuffer.ring_read);
+      asid_ringbuffer.ring_read += added;
     }
   }
 
   ring_size = new_size;
+  if (buffer_irq_started) irq_set_enabled(pio_irq, true);
   usASID("Buffer grown to %u bytes (diff=%d)\n", ring_size, ring_diff());
   return true;
 }
@@ -280,10 +291,31 @@ static bool ring_buffer_grow(void)
 /**
  * @brief Reset ring buffer size to default
  * @note Call when starting a new tune to reclaim memory
+ * @note Unread data moves to the start of the buffer, or is dropped if it does not fit
  */
 void ring_buffer_reset_size(void)
 {
+  if (ring_size == RING_SIZE_DEFAULT) return;
+
+  if (buffer_irq_started) irq_set_enabled(pio_irq, false);
+  const uint16_t unread = (uint16_t)ring_diff();
+  if (unread < RING_SIZE_DEFAULT) {
+    uint16_t tail = 0;
+    if (asid_ringbuffer.ring_write < asid_ringbuffer.ring_read) {
+      /* Wrapped: the tail portion ends up first, make room for it */
+      tail = ring_size - asid_ringbuffer.ring_read;
+      memmove(&asid_ringbuffer.ringbuffer[tail], &asid_ringbuffer.ringbuffer[0], asid_ringbuffer.ring_write);
+    } else {
+      tail = unread;
+    }
+    memmove(&asid_ringbuffer.ringbuffer[0], &asid_ringbuffer.ringbuffer[asid_ringbuffer.ring_read], tail);
+    asid_ringbuffer.ring_read = 0;
+    asid_ringbuffer.ring_write = unread;
+  } else {
+    asid_ringbuffer.ring_read = asid_ringbuffer.ring_write = 0;
+  }
   ring_size = RING_SIZE_DEFAULT;
+  if (buffer_irq_started) irq_set_enabled(pio_irq, true);
   usASID("Buffer size reset to %u bytes\n", ring_size);
   return;
 }
@@ -613,10 +645,10 @@ static int __not_in_flash_func(ring_diff)(void)
  * @return boolean ~ true if there's no room for another frame (112 bytes)
  * @return boolean ~ false if there is
  */
-static bool ring_would_overflow(void)
+bool ring_would_overflow(void)
 {
   int headroom = (int)ring_size - ring_diff();
-  return headroom < 112;  /* Need room for at least 1 frame (28 writes * 4 bytes) */
+  return headroom <= 112;  /* Need room for 1 frame (28 writes * 4 bytes), one byte always stays free */
 }
 
 /**
@@ -691,7 +723,7 @@ void asid_ring_deinit(void)
 
 /**
  * @brief write data to the ringbuffer
- * @note writes 4 items per call
+ * @note writes 4 items per call, or none if there is no room for all 4
  *
  * @param uint8_t reg ~ SID register
  * @param uint8_t val ~ value
@@ -699,6 +731,10 @@ void asid_ring_deinit(void)
  */
 void asid_ring_write(uint8_t reg, uint8_t val, uint16_t c)
 {
+  if (((int)ring_size - ring_diff()) <= 4) {
+    usERR("Buffer overflow - dropping write\n");
+    return;
+  }
   ring_put(reg);
   ring_put(val);
   ring_put((uint8_t)((c&0xff00u)>>8));

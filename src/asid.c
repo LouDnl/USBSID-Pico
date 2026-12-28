@@ -117,6 +117,17 @@ void deinit_asid_buffer(void)
 }
 
 /**
+ * @brief Make sure the asid buffer runs before a message is written to it
+ * @note The buffer IRQ stops and frees the buffer after a pause, any chip can be the first to write again
+ */
+static void ensure_asid_buffer(void)
+{
+  frames_since_nowrites = 0;  /* Before the check, keeps the IRQ from stopping the buffer during this message */
+  if (!buffer_started) init_asid_buffer(usbsid_config.refresh_rate);
+  return;
+}
+
+/**
  * @brief Initialise ASID on boot
  */
 void asid_init(void)
@@ -304,7 +315,14 @@ void handle_writeordered_asid_message(uint8_t sid, uint8_t* buffer)
       }
     }
   }
+  /* Half a frame would shift all frames behind it, drop it as a whole if there is no room */
+  const bool drop = ring_would_overflow();
+  if (drop) usERR("Buffer full - dropping frame\n");
   for (size_t pos = 0; pos < NO_SID_REGISTERS_ASID; pos++) {
+    if (drop) {
+      writeOrder[chip][pos].used = false;
+      continue;
+    }
     if (writeOrder[chip][pos].used) {
       /* Push data to ASID ringbuffer */
       asid_ring_write(
@@ -511,7 +529,7 @@ void decode_asid_message(uint8_t* buffer, int size)
     case 0x4F:  /* Display characters */
       break;
     case 0x4E:  /* SID 1 */
-      if (!buffer_started) init_asid_buffer(usbsid_config.refresh_rate); /* Start buffer on first write */
+      ensure_asid_buffer();  /* Start buffer on first write */
       if (!default_order_on_start) reset_asid_to_writeorder();  /* Set defaults once on first write if not set yet */
       /* Only track arrival timing for SID1 - represents actual frame rate.
        * Multi-SID tunes send multiple messages per frame (one per SID). */
@@ -522,22 +540,26 @@ void decode_asid_message(uint8_t* buffer, int size)
       break;
     case 0x50:  /* SID 2 */
       /* Update SID count and adjust rate - tracking only on SID1 for timing */
+      ensure_asid_buffer();
       update_sid_count(2);
       adjust_buffer_rate_dynamic(0);
       handle_writeordered_asid_message(32, &buffer[3]);
       break;
     case 0x51:  /* SID 3 */
+      ensure_asid_buffer();
       update_sid_count(3);
       adjust_buffer_rate_dynamic(0);
       handle_writeordered_asid_message(64, &buffer[3]);
       break;
     case 0x52:  /* SID 4 */
+      ensure_asid_buffer();
       update_sid_count(4);
       adjust_buffer_rate_dynamic(0);
       handle_writeordered_asid_message(96, &buffer[3]);
       break;
     case 0x60:  /* FMOpl */
       if (cfg.fmopl_enabled) {  /* Only if FMOpl is enabled, drop otherwise */
+        ensure_asid_buffer();
         midimachine.fmopl = 1;
         update_sid_count(2);
         /* size counts F0 and F7 (streambuffer index), payload = size - F0 2D 60 - F7 */
