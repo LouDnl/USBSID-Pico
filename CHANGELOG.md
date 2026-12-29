@@ -100,6 +100,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Add "Newest uploads" view for SID Happens to web SID library
   - list tunes of uploads.json newest first, flat, above year folders
   - hide entry when uploads.json is missing or unusable
+  - read uploads from renamed library folder `1_DeepSID-SID_Happens`
 * Add a manual for the embedded C64 Midi applications and credit LukHash
   - rename the Cynthcart manual to the Embedded C64 Midi Applications manual with a section per application
   - document the CC and SysEx control, saving the application choice with `cfg_usbsid -sapp`, switching applications, the SID layout and the SID SYNTH CC list

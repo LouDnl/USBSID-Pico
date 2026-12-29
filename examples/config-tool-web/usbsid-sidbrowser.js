@@ -59,7 +59,7 @@ const SidBrowser = (function () {
   const NEW_DIR   = '\u2605 newest';
 
   /* List "Newest uploads" in this set only: it publishes uploads.json. */
-  const UPLOAD_DIR = 'SID_Happens-deepsid';
+  const UPLOAD_DIR = '1_DeepSID-SID_Happens';
 
   /* How many rows go into the DOM at once, and how close to the bottom the
    * scroll has to get before the next batch is added. 120 rows is more than a
