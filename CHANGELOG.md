@@ -223,6 +223,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Publish a tagged build with failed platforms too, with the downloads that were built
   - upload `tools.zip` with the tools that were built, replace it on a re-run
   - keep the release a draft when nothing was built
+* Build macOS arm64 tools on Gitea too, on an Intel Mac
 * Document CC remapping in the MIDI manual
   - add a "Remapping CCs" section with the function ids, the refusal rules, unassigning, the SysEx 0x2C-0x2F frames and the flash save behavior
   - add the CC map SysEx commands to the SysEx command table

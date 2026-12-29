@@ -1,6 +1,7 @@
 # Gitea Actions copy of .github/workflows/buildtools.yml (git.loudai.nl). Gitea runs
 # .gitea/workflows/ and ignores .github/workflows/ when this directory exists.
-# Differences: no macos-14 (no Apple Silicon runner), repositories under
+# Differences: macOS arm64 is cross built on macos-15-intel, its tests do not
+# run (no Apple Silicon runner), repositories under
 # LouDnl/ on GitHub live under usbsid/ here, releases go through Gitea's API.
 
 name: USBSID-Pico Build Tools
@@ -57,6 +58,10 @@ jobs:
           #     directory: config-tool, buildname: cfg_usbsid_macos14large }
           # - { os: macos-14-large, shell: 'bash',
           #     directory: send_sid, buildname: send_sid_macos14large }
+          - { os: macos-15-intel, shell: 'bash', arch: arm64,
+              directory: config-tool, buildname: cfg_usbsid_macos15 }
+          - { os: macos-15-intel, shell: 'bash', arch: arm64,
+              directory: send_sid, buildname: send_sid_macos15 }
           - { os: macos-15-intel, shell: 'bash',
               directory: config-tool, buildname: cfg_usbsid_macos15intel }
           - { os: macos-15-intel, shell: 'bash',
@@ -125,6 +130,10 @@ jobs:
       #     brew update
       #     brew install pkg-config cmake ninja libusb
 
+      - name: Set up arm64 build (macOS)
+        if: matrix.arch == 'arm64'
+        run: bash repo/lib/usbsid-driver/test/ci/macos_arm64.sh "$RUNNER_TEMP/macos-arm64"
+
       - name: Remove pre-built binaries
         run: |
           pushd repo/examples/${{ matrix.directory }}
@@ -139,10 +148,14 @@ jobs:
           ls -lhai
           popd
 
+      - name: Check architecture (macOS arm64)
+        if: matrix.arch == 'arm64'
+        run: lipo repo/examples/${{ matrix.directory }}/${{ matrix.buildname }} -verify_arch arm64
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: tools-${{ matrix.buildname }}-${{ matrix.os }}
+          name: tools-${{ matrix.buildname }}-${{ matrix.arch == 'arm64' && 'macos-15' || matrix.os }}
           path: |
             ${{ matrix.os == 'windows-2022' && format('repo/examples/{0}/{1}.exe', matrix.directory, matrix.buildname) || format('repo/examples/{0}/{1}', matrix.directory, matrix.buildname) }}
             ${{ matrix.os == 'windows-2022' && format('repo/examples/{0}/*.dll', matrix.directory) || '' }}
