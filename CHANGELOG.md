@@ -240,6 +240,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - describe manual chip type setup and what auto detection does to a TESID socket
   - add a section on blind chips: board config as source, unverified type changes, refused get and set
 * Document `USBSID-Player`, `RetroDebugger` & `SidplayFp in software manual
+* Document playing on a HardSID 4U or UPlay with `usplayer` in the USBSID-Player and software manuals
 * Update tested state of clone chips + regenerate PDF
 * Credit Chordian and DeepSID for SID Happens tunes on web pages
   - style links on About page to stay readable on blue background

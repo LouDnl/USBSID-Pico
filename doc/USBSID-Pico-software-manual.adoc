@@ -119,6 +119,8 @@ usplayer -s 2 path/to/sidfile.sid
 usplayer -o audio path/to/sidfile.sid
 # to list serial numbers of attached boards
 usplayer -lb
+# to play sidfile.sid on a HardSID 4U with SIDs in sockets 2 and 3 (usplayer newer than v1.5.0)
+usplayer -b hardsid:4u:2,3 path/to/sidfile.sid
 # to play sidfile.sid on a Network SID Device server at the given IP address
 usplayer -o nsd -nh 192.168.1.42 path/to/sidfile.sid
 # to upload sidfile.sid to the player running on your board (`_em` firmware)

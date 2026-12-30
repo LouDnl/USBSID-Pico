@@ -57,7 +57,7 @@ File type is read from file content.
 |===
 | Output | Plays on
 
-| `usbsid` | USBSID-Pico over USB (default)
+| `usbsid` | USBSID-Pico over USB (default), or HardSID named with `-b`, see <<hardsid>>
 | `asid` | MIDI port supporting ASID. Tunes with up to 4 SIDs. `-lm` or `--list-midi` lists MIDI output ports, `-a N` or `--asid N` picks one (default `0`)
 | `nsd` | Network SID Device server over TCP, see <<nsd>>
 | `audio` | software SID (reSIDfp) on default audio device
@@ -79,6 +79,7 @@ usplayer -lm                               # list MIDI output ports
 usplayer -o asid -a 1 tune.sid             # ASID on MIDI port 1
 usplayer -lb                               # list serial numbers of boards
 usplayer -b AB12,CD34 tune.sid             # two boards, AB12 first
+usplayer -b hardsid:4u:2,3 tune.sid        # HardSID 4U, sockets 2 and 3
 usplayer -ss 3,4,5 tune.sid                # tune SIDs 3, 4 and 5 on sockets 1 to 3
 usplayer -m 1:3 tune.sid                   # mute voice 3 of SID 1
 usplayer -n -T events.txt -t 30 tune.sid   # record 30 seconds of register events, no device
@@ -206,8 +207,8 @@ Tune can use FM/OPL chip (SFX Sound Expander / FM YAM compatible) beside its SID
 |===
 | Option | Meaning
 
-| `-lb`, `--list-boards` | List serial number of every attached board and exit
-| `-b SPEC`, `--boards SPEC` | Open these boards for `usbsid` output, in this order. `SPEC` is comma separated list of serial numbers, for example `AB12,CD34`. SIDs of tune are spread across SIDs of every opened board, first listed board first. Without `-b` one board is used, first in USB bus/port order
+| `-lb`, `--list-boards` | List serial number of every attached board and attached HardSID devices, then exit
+| `-b SPEC`, `--boards SPEC` | Open these boards for `usbsid` output, in this order. `SPEC` is comma separated list of serial numbers, for example `AB12,CD34`. SIDs of tune are spread across SIDs of every opened board, first listed board first. Without `-b` one board is used, first in USB bus/port order. `hardsid:4u` and `hardsid:uplay` name a HardSID, see <<hardsid>>
 | `-f` | Force playback into socket two, see below
 | `--mirror` | Play tune on both sockets of one board, `usbsid` output only, write heavy tunes play at varying, likely slow speed, see <<mirror>>
 | `-fa XX` | Move all SIDs to start at physical base address `$XX` (hex), takes precedence over `-f`
@@ -247,6 +248,35 @@ Player prints `mirror   : on` with source socket, or `mirror   : off` with reaso
 usplayer --mirror tune.sid
 usplayer --mirror -f tune.sid             # socket two is source
 ----
+
+[[hardsid]]
+===== HardSID 4U and UPlay
+`usplayer` versions newer than v1.5.0 also play on a HardSID 4U or HardSID UPlay. It is opened only when named with `-b`, `-lb` shows attached ones.
+
+[cols="2,5",options="header"]
+|===
+| `-b` | Plays on
+
+| `hardsid:4u` | HardSID 4U, sockets 1 to 4
+| `hardsid:4u:2,3` | HardSID 4U, tune SID 1 on socket 2 and SID 2 on socket 3
+| `hardsid:uplay` | HardSID UPlay, one SID in socket 1
+| `hardsid:uplay:2` | HardSID UPlay, one SID in socket 2
+|===
+
+* 4U cannot report empty sockets, name those that hold a SID
+* Playback starts about 0.2 seconds late
+* SIDs of a HardSID run at 1 MHz. Tempo and pitch are corrected, envelopes are 1.5 percent fast for PAL tunes and 2.2 percent slow for NTSC tunes
+* `-rr`, `--mirror` and output `onboard` do not work on a HardSID
+* Tested on Linux. Builds for macOS and Windows have it too, but were not tried on a device yet
+
+Linux needs a udev rule, for example in `/etc/udev/rules.d/70-hardsid.rules`. Reload rules as described in <<_drivers,Drivers>>.
+
+[source,shell]
+----
+SUBSYSTEM=="usb", ATTR{idVendor}=="6581", ATTR{idProduct}=="858[01]", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+----
+
+IMPORTANT: When a HardSID stays silent, switch its power off and on, then start `usplayer` again.
 
 ==== Software audio
 These options apply to `audio` and `wav` output. Software SID plays up to 15 SIDs.
@@ -339,6 +369,7 @@ Output `asid` uses https://github.com/thestk/rtmidi[RtMidi], vendored in `lib/rt
 | `-DFM_YMFM=1` | Use ymfm instead of Nuked-OPL3-fast for FM/OPL, command line player only. Add `-DEXECUTABLE=usplayer-ymfm` to name binary
 | `-DPROFILE=1` | Build with per cycle profiling counters
 | `-DRING_OVERRIDE=1` | Let environment variable `USPLAYER_RING_BYTES` override driver ring size
+| `-DHARDSID=0` | Leave out HardSID 4U and UPlay output (default 1), needed with drivers that have no `HardSID.cpp`
 | `-DWEB=1` | Build web player
 |===
 
