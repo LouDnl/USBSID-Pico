@@ -279,6 +279,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - keep FMOpl on its SID after a hotflip
   - ignore the flipped setting while sockets are mirrored
 * Fix mixed and mirrored settings through `SET_CONFIG` leaving SID addresses unchanged until a preset or detection
+* Fix `cfg_usbsid -skpico --default-config` setting SID 2 volume to 0 on SIDKick-pico Ultimate64 firmware
 * Fix the ARMSID configuration read sending `F` (0x46) instead of 0x49 to `$1e` for type, voltage and filter queries
 * Fix NSD timing, reset and stop behavior to follow the protocol
   - take one cycle off the delay of every write and read the NSD server plays, the PIO delay timer waits the delay plus one cycle, a client delay then equals the delay between two events

@@ -1921,6 +1921,15 @@ void skpico_read_version(int debug, bool init)
 }
 
 
+/* Fill skpico_config with defaults for detected firmware, run skpico_read_version() first */
+static void skpico_set_default_config(void)
+{
+  memcpy(skpico_config, skpico_default_config, SKPICO_CONF_SIZE);
+  if (is_u64fw) {
+    skpico_config[10] = skpico_default_config[11];  /* Byte 10 is SID 2 volume, not its IO pin */
+  }
+}
+
 void skpico_write_config(int profile, int debug)
 {
   /* No init here! */
@@ -2079,7 +2088,9 @@ void config_skpico(int argc, char **argv)
     }
     if (!strcmp(argv[param_count], "--default-config")) {
       int profile = ((argv[param_count+1] != NULL) && !startsWith(argv[param_count+1], "-")) ? atoi(argv[++param_count]) : 0;
-      memcpy(skpico_config, skpico_default_config, SKPICO_CONF_SIZE);
+      skpico_read_version(debug, true);  /* Sets is_u64fw */
+      skpico_exit_reset_config_mode(debug);
+      skpico_set_default_config();
       printf("Start writing default config to profile %d\n", profile);
       skpico_config_mode(debug);
       skpico_write_config(profile, debug);
