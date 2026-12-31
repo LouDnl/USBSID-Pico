@@ -144,6 +144,7 @@ typedef struct NetConfig {
     bool discovery_enabled : 1;
   } flags;
   uint8_t usbnet_ip_mode;  /* USB network build only, 0 dhcp / 1 static / 2 server (default), flags byte bits 4-5 */
+  bool    usbnet_enabled;  /* USB network build only, flags byte bit 6 */
 } NetConfig;
 
 typedef struct Config {
@@ -319,6 +320,7 @@ f_help_menu help_menus[] = {
 
 /* NSD declarations */
 static const char * const wifi_states[4] = { "Off", "Down", "Connecting", "Connected" };
+bool board_has_usbnet(void);
 bool board_has_net(void);
 bool board_has_nsd(void);
 bool require_net_support(void);

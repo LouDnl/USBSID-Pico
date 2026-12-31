@@ -101,6 +101,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - read config byte 50, print `Midi UART in` and the `Board clock link (GPIO 17)` state, add `-mui N [GPIO]` to send `SET_MIDI_UART`
 * Add MIDI UART in to the web config tool
   - add a MIDI UART in row with a per PCB GPIO list, hidden when byte 50 is 0, enable disabled while the clock link holds GPIO 17
+* Add `-unen` to `cfg_usbsid` to switch the USB network interface
 * Add in-band config option to config tool
   - add `-inband` flag and `inband` ini key, needs firmware 0.9.1
 * Add in-band config option to web config tool
@@ -290,6 +291,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - ignore the flipped setting while sockets are mirrored
 * Fix mixed and mirrored settings through `SET_CONFIG` leaving SID addresses unchanged until a preset or detection
 * Fix `cfg_usbsid -skpico --default-config` setting SID 2 volume to 0 on SIDKick-pico Ultimate64 firmware
+* Fix `cfg_usbsid` refusing its USB network options on USB network builds
 * Fix the ARMSID configuration read sending `F` (0x46) instead of 0x49 to `$1e` for type, voltage and filter queries
 * Fix NSD timing, reset and stop behavior to follow the protocol
   - take one cycle off the delay of every write and read the NSD server plays, the PIO delay timer waits the delay plus one cycle, a client delay then equals the delay between two events

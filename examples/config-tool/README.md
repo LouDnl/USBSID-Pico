@@ -136,7 +136,7 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -rnc,     --read-net-config   : Read and print WiFi/NSD/Bluetooth network config (and IP if supported)
 ¹ -ssid S,  --wifi-ssid S       : Set the WiFi SSID to S
 ¹ -psk P,   --wifi-psk P        : Set the WiFi PSK/password to P (write-only, never read back)
-¹ -host H,  --wifi-hostname H   : Set the WiFi hostname to H
+¹ -host H,  --wifi-hostname H   : Set the hostname to H (WiFi or USB network)
 ¹ -wen N,   --wifi-enable N     : Enable (1) or Disable (0) WiFi
 ¹ -bten N,  --bt-nsd-enable N   : Enable (1) or Disable (0) Bluetooth Network SID Device (SPP transport)
 ¹ -wapply,  --wifi-apply        : Persist the network config (WiFi/NSD) to flash and apply live
@@ -149,10 +149,13 @@ A '-s' is deferred: it saves once after all other commands, wherever it is given
 ¹ -nsdp N,  --nsd-port N        : Set the Network SID Device port to N
   Persist with `-wapply` (WiFi) or `-unapply` (USB network), for example
                                   `cfg_usbsid -nsden 1 -discen 1 -nsdp 6581 -wapply`
---[NETWORK USB]-(ONLY AVAILABLE WITH CUSTOM FIRMWARE!)------------------------------------------------------------------
+--[NETWORK USB]-(ONLY AVAILABLE ON PICO2 FIRMWARE WITH USB NETWORK SUPPORT!)--------------------------------------------
+¹ -unen N,  --usbnet-enable N   : Disable/enable and save the USB network interface, board reboots on change
+                                  0: Disabled (default), 1:Enabled
 ¹ -unipm <server|dhcp|static>,
     --usbnet-ip-mode M          : Set the USB network (NCM) IP mode (or 2/0/1), persisted and applied by -unapply
                                   server (default): board 192.168.65.1/24, serves the USB link only
+                                  Every board uses 192.168.65.1: enable it on one board per computer in server mode
                                   dhcp: needs a host bridge from the USB net interface to a LAN
                                   static: needs host routing/proxy ARP or a bridge (set addresses with -unst)
                                   Do not bridge the USB net interface into a LAN while in server mode

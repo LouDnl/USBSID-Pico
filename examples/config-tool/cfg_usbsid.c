@@ -1131,6 +1131,7 @@ void set_netcfg_from_buffer(const uint8_t * buff, size_t len)
   net_cfg.flags.bt_nsd_enabled    = ((buff[61] & 0b100) >> 2);
   net_cfg.flags.discovery_enabled = ((buff[61] & 0b1000) >> 3);
   net_cfg.usbnet_ip_mode          = ((buff[61] & 0b110000) >> 4);
+  net_cfg.usbnet_enabled          = ((buff[61] & 0b1000000) >> 6);
 
   return;
 }
@@ -1174,9 +1175,9 @@ static void print_wifi_ip_line(const uint8_t * ip)
 }
 
 static bool require_usbnet_support(const char * opt)
-{ /* USB network (NCM) builds report NSD (bit 5) without WiFi/Bluetooth (bit 4) */
+{ /* USB network (NCM) builds report feature bit 1 */
   if (!require_net_support()) return false;
-  if (!board_has_nsd() || board_has_net()) {
+  if (!board_has_usbnet()) {
     printf("This USBSID-Pico was not built with USB network (NCM) support, %s unavailable!\n", opt);
     cfg_fail(CFG_EXIT_USAGE);
     return false;
@@ -1290,7 +1291,8 @@ void print_net_config(void)
   if (!read_us_features()) {
     printf("  IP address:    unknown (could not read feature byte)\n");
   } else if (board_has_net() || board_has_nsd()) {
-    if (!board_has_net()) printf("  IP mode:       %s%s\n", (net_cfg.usbnet_ip_mode < 3 ? usbnet_ip_modes[net_cfg.usbnet_ip_mode] : "invalid"), (net_cfg.usbnet_ip_mode == 2 ? " (default)" : ""));
+    if (board_has_usbnet()) printf("  USB network:   %s\n", enabled[(int)net_cfg.usbnet_enabled]);
+    if (board_has_usbnet()) printf("  IP mode:       %s%s\n", (net_cfg.usbnet_ip_mode < 3 ? usbnet_ip_modes[net_cfg.usbnet_ip_mode] : "invalid"), (net_cfg.usbnet_ip_mode == 2 ? " (default)" : ""));
     uint8_t ip[5];
     if (!read_wifi_ip(ip)) printf("  IP address:    could not read\n");
     else if (ip[0] == 3) printf("  IP address:    %u.%u.%u.%u\n", ip[1], ip[2], ip[3], ip[4]);
@@ -1325,6 +1327,11 @@ static bool board_feature(uint8_t mask)
 bool board_is_rp2350(void)
 {
   return board_feature(0b00000001);
+}
+
+bool board_has_usbnet(void)
+{
+  return board_feature(0b00000010);
 }
 
 bool board_has_rgbvu(void)
@@ -1433,6 +1440,7 @@ void print_config(void)
     }
     if (board_has_pio_uart()) printf("    - PIO UART\n");
     if (board_has_net())      printf("    - WiFi & Bluetooth\n");
+    if (board_has_usbnet())   printf("    - USB network\n");
     if (board_has_nsd())      printf("      - with Network SID Device\n");
     if (board_has_sidstream()) printf("    - SID register stream\n");
     if (board_has_emulator()) printf("    - Embedded USBSID-Player\n");
@@ -1526,6 +1534,11 @@ void print_config(void)
   else printf("  USB RX ringbuffer = not supported by firmware\n");
   if (fw_has_inband()) printf("  In-band config mode = %s\n", enabled[(int)usbsid_config.inband]);
   else printf("  In-band config mode = not supported by firmware\n");
+  if (have_features && board_has_usbnet()) {
+    read_net_config(); /* Switch lives in network config, not in main config */
+    const bool net_read = (net_config[0] == READ_NETCFG && net_config[1] == 0x7F);
+    printf("  USB network = %s\n", (net_read ? enabled[(int)net_cfg.usbnet_enabled] : "unknown"));
+  }
   printf("\n");
   printf("Verification of socket change detection on boot = %s\n",
     enabled[(int)usbsid_config.socket_change_detect]);
@@ -2468,7 +2481,7 @@ void print_help_network_wifi(void)
   printf("¹ -rnc,     --read-net-config   : Read and print WiFi/NSD/Bluetooth network config (and IP if supported)\n");
   printf("¹ -ssid S,  --wifi-ssid S       : Set the WiFi SSID to S\n");
   printf("¹ -psk P,   --wifi-psk P        : Set the WiFi PSK/password to P (write-only, never read back)\n");
-  printf("¹ -host H,  --wifi-hostname H   : Set the WiFi hostname to H\n");
+  printf("¹ -host H,  --wifi-hostname H   : Set the hostname to H (WiFi or USB network)\n");
   printf("¹ -wen N,   --wifi-enable N     : Enable (1) or Disable (0) WiFi\n");
   printf("¹ -bten N,  --bt-nsd-enable N   : Enable (1) or Disable (0) Bluetooth Network SID Device (SPP transport)\n");
   printf("¹ -wapply,  --wifi-apply        : Persist the network config (WiFi/NSD) to flash and apply live\n");
@@ -2493,10 +2506,13 @@ void print_help_network_nsd(void)
 
 void print_help_network_usb(void)
 {
-  printf("--[NETWORK USB]-(ONLY AVAILABLE WITH CUSTOM FIRMWARE!)------------------------------------------------------------------\n");
+  printf("--[NETWORK USB]-(ONLY AVAILABLE ON PICO2 FIRMWARE WITH USB NETWORK SUPPORT!)--------------------------------------------\n");
+  printf("¹ -unen N,  --usbnet-enable N   : Disable/enable and save the USB network interface, board reboots on change\n");
+  printf("                                  0: Disabled (default), 1:Enabled\n");
   printf("¹ -unipm <server|dhcp|static>,\n");
   printf("    --usbnet-ip-mode M          : Set the USB network (NCM) IP mode (or 2/0/1), persisted and applied by -unapply\n");
   printf("                                  server (default): board 192.168.65.1/24, serves the USB link only\n");
+  printf("                                  Every board uses 192.168.65.1: enable it on one board per computer in server mode\n");
   printf("                                  dhcp: needs a host bridge from the USB net interface to a LAN\n");
   printf("                                  static: needs host routing/proxy ARP or a bridge (set addresses with -unst)\n");
   printf("                                  Do not bridge the USB net interface into a LAN while in server mode\n");
@@ -3141,14 +3157,14 @@ void config_usbsidpico(int argc, char **argv)
       continue;
     }
     if (!strcmp(argv[param_count], "-host") || !strcmp(argv[param_count], "--wifi-hostname")) {
-      if (!require_wifi_support()) goto exit;
+      if (!require_net_support()) goto exit;
       param_count++;
       if (argv[param_count] == NULL) {
         printf("No hostname supplied\n");
         cfg_fail(CFG_EXIT_USAGE);
         goto exit;
       }
-      printf("Setting WiFi hostname\n");
+      printf("Setting hostname\n");
       write_net_string_command(WIFI_SET_HOSTNAME, argv[param_count]);
       continue;
     }
@@ -3212,6 +3228,21 @@ void config_usbsidpico(int argc, char **argv)
       printf("Set Network SID Device port to: %d\n", port);
       write_config_command(NSD_SET_PORT, ((port >> 8) & 0xFF), (port & 0xFF), 0x0, 0x0);
       continue;
+    }
+    if (!strcmp(argv[param_count], "-unen") || !strcmp(argv[param_count], "--usbnet-enable")) {
+      if (!require_usbnet_support("-unen")) goto exit;
+      param_count++;
+      if (value_missing(argv, param_count)) goto exit;
+      if (strcmp(argv[param_count], "0") && strcmp(argv[param_count], "1")) {
+        printf("%s is not an enable option, use 0 or 1\n", argv[param_count]);
+        cfg_fail(CFG_EXIT_USAGE);
+        goto exit;
+      }
+      int en = atoi(argv[param_count]);
+      flush_pending_save();
+      printf("USB network set to '%s', the board saves and reboots when the value changes\n", (en ? "On" : "Off"));
+      write_config_command(SET_USBNET, en, 0x0, 0x0, 0x0);
+      break;
     }
     if (!strcmp(argv[param_count], "-unipm") || !strcmp(argv[param_count], "--usbnet-ip-mode")) {
       if (!require_usbnet_support("-unipm")) goto exit;
