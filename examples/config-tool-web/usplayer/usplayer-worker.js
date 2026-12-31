@@ -119,6 +119,7 @@ function snapshot() {
     /* Emulated time (see USBSIDPlayerWeb.playtimeMs()), read in the worker, the page has no player in audio mode */
     playtimeMs: (typeof player.playtimeMs === 'function') ? player.playtimeMs() : 0,
     timing: (typeof player.timing === 'function') ? player.timing() : null,
+    vicChip: (typeof player.vicChip === 'function') ? player.vicChip() : '',
     /* FM/OPL writes of this tune, non zero = FM tune (with or without the v5 header flag) */
     fmWrites: (audioMode && typeof player.M._usp_audio_fm_writes === 'function')
       ? player.M._usp_audio_fm_writes() : 0,
@@ -486,6 +487,12 @@ const handlers = {
   md5() {
     return { key: (player && player._bytesForMd5)
       ? player.md5(player._bytesForMd5) : '' };
+  },
+
+  /* VIC chip from the following load on, see USBSIDPlayerWeb.setVicChip() */
+  vicChip({ name }) {
+    if (player === null || typeof player.setVicChip !== 'function') return { ok: false };
+    return { ok: player.setVicChip(name) };
   },
 
   loadSID({ bytes, subtune, song }) {

@@ -282,6 +282,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - keep the buffer IRQ from stopping the buffer while a message is written
 * Fix fast ASID tunes that start slow and lose notes after some seconds
   - follow players up to 16x speed, it was 6x at most
+* Fix ASID output of the web player for multispeed and multi SID tunes
+  - send the frame time of multispeed tunes, they played too slow
+  - send the SID type of every chip, not only of the first
 * Fix silent ASID after a size reset of a grown buffer
   - move unread data to the start of the buffer when its size goes back to default, drop it only if it does not fit
 * Fix a tone that keeps ringing after an ASID player pauses

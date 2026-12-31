@@ -171,6 +171,8 @@ export class USPlayerAdapter {
     /* SID and FM mix in percent, undefined keeps the wasm defaults (100 and 50) */
     this._sidVolume = undefined;
     this._fmVolume = undefined;
+    /* VIC chip of setVicChip(), undefined when the host never chose */
+    this._vicChip = undefined;
     this._onResumeVisibility = null;
     this._msgId = 0;
     this._pending = new Map();
@@ -817,6 +819,11 @@ export class USPlayerAdapter {
       if (!this._isAudio && typeof this._player.M._usp_audio_release === 'function') {
         this._player.M._usp_audio_release();
       }
+      /* The page module is shared, an adapter without a choice resets to automatic */
+      if (!this._player.setVicChip(this._vicChip)) {
+        this._log(`VIC chip ${this._vicChip} not available, using automatic`);
+        this._player.setVicChip('');
+      }
       const ok = sid ? this._player.loadSID(bytes, subtune || 0, song || 0)
                      : this._player.loadPRG(bytes);
       if (!ok) throw new Error('neither a SID nor a program');
@@ -895,6 +902,9 @@ export class USPlayerAdapter {
             this._watchResume();
           }
           if (stale()) return;
+          if (this._vicChip !== undefined) {
+            await this._call('vicChip', { name: this._vicChip }).catch(() => {});
+          }
           const copy = bytes.slice();
           const r = await this._call('loadSID',
                                      { bytes: copy.buffer, subtune: subtune || 0, song: song || 0 },
@@ -1069,6 +1079,27 @@ export class USPlayerAdapter {
 
   /** Can the loudness of this mode be changed */
   hasVolume() { return this._isAudio; }
+
+  /**
+   * Choose VIC chip, takes effect at following load()
+   *
+   * See USBSIDPlayerWeb.setVicChip() for names and rules
+   *
+   * @param {string} name '' for automatic
+   * Return false in SendSID mode, the board player picks its own
+   */
+  setVicChip(name) {
+    this._vicChip = name || '';
+    return !this._isSendsid;
+  }
+
+  /** Chip the loaded file plays on, '' when unknown */
+  vicChip() {
+    if (this._isSendsid) return '';
+    if (this._isAudio && this._worker) return (this._snap && this._snap.vicChip) || '';
+    return (this._player && typeof this._player.vicChip === 'function')
+      ? this._player.vicChip() : '';
+  }
 
   /**
    * Set the SID side of the software mix

@@ -149,9 +149,9 @@ export class ASIDMIDITransport {
   sendEnvironment(pal, multiplier = 1) {
     if (!this._out) return;
     const mult = Math.min(16, Math.max(1, multiplier | 0));
-    const frameDeltaUs = pal
+    const frameDeltaUs = Math.floor((pal
       ? Math.floor(1000000 * 63 * 312 / CYCLES_PAL)
-      : Math.floor(1000000 * 65 * 263 / CYCLES_NTSC);
+      : Math.floor(1000000 * 65 * 263 / CYCLES_NTSC)) / mult);
     this._send([
       0xF0, ASID_MFR, ASID_ENV,
       (((mult - 1) & 0x0f) << 1) | (pal ? 0 : 1),
@@ -165,14 +165,15 @@ export class ASIDMIDITransport {
   /**
    * Tell the receiver which SID chip the tune expects (ASID 0x32)
    *
-   * Port of ASIDBackend::sendSIDType(): F0 2D 32 00 <00 for 6581, 01 otherwise> F7.
-   * Chip index is always 0, as the command line player.
+   * Port of ASIDBackend::sendSIDType(): F0 2D 32 <chip> <00 for 6581, 01 otherwise> F7.
+   * One message per chip, as the command line player.
    *
    * @param {boolean} is6581  true when the tune header asks for a 6581
+   * @param {number} chip     chip number, from 0
    */
-  sendSidType(is6581) {
+  sendSidType(is6581, chip = 0) {
     if (!this._out) return;
-    this._send([0xF0, ASID_MFR, ASID_TYPE, 0x00, is6581 ? 0x00 : 0x01, 0xF7]);
+    this._send([0xF0, ASID_MFR, ASID_TYPE, chip & 0x7f, is6581 ? 0x00 : 0x01, 0xF7]);
   }
 
   /* Add one register change to the frame snapshot */
