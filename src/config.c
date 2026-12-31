@@ -981,6 +981,8 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
             case OLD_S2_MIRRORED: /* mirrored */ /* NOTE: Pre v0.7.0 fw backwards compatibility */
               if (buffer[3] <= 1) { /* 1 or 0 */
                 usbsid_config.mirrored = (buffer[3] == 1) ? true : false;
+                apply_sid_addresses();     /* Recompute SID addresses and ids */
+                apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
               };
               break;
           };
@@ -1084,6 +1086,8 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
         case BOARD_MIRRORED:  /* mirrored */
           if (buffer[2] <= 1) { /* 1 or 0 */
             usbsid_config.mirrored = (bool)buffer[2];
+            apply_sid_addresses();     /* Recompute SID addresses and ids */
+            apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
           };
           break;
         case BOARD_FLIPPED:   /* flipped */
@@ -1096,6 +1100,8 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
         case BOARD_MIXED:     /* mixed */
           if (buffer[2] <= 1) { /* 1 or 0 */
             usbsid_config.mixed = (bool)buffer[2];
+            apply_sid_addresses();     /* Recompute SID addresses and ids */
+            apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
           };
           break;
         case BOARD_SDETECT:   /* Socket change autodetection */

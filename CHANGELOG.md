@@ -278,6 +278,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - recompute SID addresses on a changed flipped setting through `SET_CONFIG`, PCB v1.0 to v1.3 only stored it
   - keep FMOpl on its SID after a hotflip
   - ignore the flipped setting while sockets are mirrored
+* Fix mixed and mirrored settings through `SET_CONFIG` leaving SID addresses unchanged until a preset or detection
 * Fix the ARMSID configuration read sending `F` (0x46) instead of 0x49 to `$1e` for type, voltage and filter queries
 * Fix NSD timing, reset and stop behavior to follow the protocol
   - take one cycle off the delay of every write and read the NSD server plays, the PIO delay timer waits the delay plus one cycle, a client delay then equals the delay between two events
