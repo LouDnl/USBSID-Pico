@@ -141,6 +141,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - use `UPLOAD_FILE_PRG` for the PRG upload check in `config.c`
   - include `usbsid_protocol.h` in the config tool example and remove its duplicated command, sub-command and `SOCKET_BUFFER_SIZE` definitions from `cfg_usbsid.h`
   - replace the local file type enum in `send_sid.c` with the `USBSID_UPLOAD_FILE_*` macros from `USBSIDInterface.h`
+  - license the header as GPLv2 or later, for use in GPLv3 projects
 * Disable in-band config mode by default
   - add `inband_config` option, key sequence is ignored while off
   - add `SET_INBAND` (0x8A) with optional save, `BOARD_INBAND` (20) and READ_CONFIG byte 48
