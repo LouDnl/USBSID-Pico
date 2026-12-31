@@ -710,7 +710,7 @@ static CfgFmoplPick fmopl_config_pick(const Config * config)
   CfgFmoplSlots slots = fmopl_slots(config);
   cfg_fmopl_ids(config->socketOne.enabled, config->socketOne.dualsid,
     config->socketTwo.enabled, config->socketTwo.dualsid,
-    config->flipped, config->mixed, slots.id);
+    (config->flipped && !config->mirrored), config->mixed, slots.id);
   return cfg_fmopl_pick(&slots);
 }
 

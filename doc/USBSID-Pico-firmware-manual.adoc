@@ -376,6 +376,8 @@ Available options are: +
 
 ==== Flip Socket One and Socket Two
 When enabled, Socket One and Socket Two are swapped: Socket One's physical position responds as Socket Two and vice versa. +
+Works for setups of 2, 3 and 4 SIDs with both sockets enabled, has no effect when Socket Two acts as Socket One. A setup of 3 SIDs with a dual SID in Socket Two then has Socket Two at `$00` and `$20` and Socket One at `$40`. +
+The hotflip command (`cfg_usbsid -flip`, `HOTFLIP_SOCKETS` `0x4F`) toggles this setting at once in RAM, save the config to keep it. +
 Available options are: +
 `False`, `True`
 

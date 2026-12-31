@@ -242,6 +242,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - add a section on blind chips: board config as source, unverified type changes, refused get and set
 * Document `USBSID-Player`, `RetroDebugger` & `SidplayFp in software manual
 * Document playing on a HardSID 4U or UPlay with `usplayer` in the USBSID-Player and software manuals
+* Document INI file writing, socket hotflip, audio switch toggle, SIDKick-pico defaults and SID mute in the ConfigTool manual
+  - list which settings of an INI file are not written to the board and warn about chip types and socket voltage
+  - regenerate the PDF
 * Update tested state of clone chips + regenerate PDF
 * Credit Chordian and DeepSID for SID Happens tunes on web pages
   - style links on About page to stay readable on blue background
@@ -251,9 +254,6 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - drop a SysEx that fills the 64 byte buffer instead of passing a truncated message to `process_sysex()`
 * Fix the ASID buffer writing past its end when it grows
   - move the tail of wrapped data to the new end when the start portion does not fit in the added space
-* Document INI file writing, socket hotflip, audio switch toggle, SIDKick-pico defaults and SID mute in the ConfigTool manual
-  - list which settings of an INI file are not written to the board and warn about chip types and socket voltage
-  - regenerate the PDF
   - keep the write index inside the buffer and hold the buffer IRQ during the move
 * Fix a SIDEmu ID read writing past the end of its buffer, store at most 16 characters
 * Fix crashes and wrong config fields in `cfg_usbsid`
@@ -272,6 +272,12 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - stop `-import` and `-export` from reading before the start of file names shorter than 4 characters
   - bound the SIDKick-pico version print to its 32 byte buffer
 * Fix the firmware config check resetting a saved NTSC2 clock rate (1022730) to its default and rebooting
+* Fix flipping sockets with 3 SIDs
+  - add flipped addresses for one SID in one socket and two in the other, a hotflip left one SID silent and the flipped setting did nothing
+  - toggle the flipped setting on a hotflip, a config save and a socket change detection keep it
+  - recompute SID addresses on a changed flipped setting through `SET_CONFIG`, PCB v1.0 to v1.3 only stored it
+  - keep FMOpl on its SID after a hotflip
+  - ignore the flipped setting while sockets are mirrored
 * Fix the ARMSID configuration read sending `F` (0x46) instead of 0x49 to `$1e` for type, voltage and filter queries
 * Fix NSD timing, reset and stop behavior to follow the protocol
   - take one cycle off the delay of every write and read the NSD server plays, the PIO delay timer waits the delay plus one cycle, a client delay then equals the delay between two events

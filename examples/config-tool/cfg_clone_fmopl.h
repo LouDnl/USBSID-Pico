@@ -75,16 +75,21 @@ static inline void cfg_fmopl_ids(bool en1, bool ds1, bool en2, bool ds2, bool fl
 {
   enum { X = CFG_FMOPL_NO_ID };
   /* Matches the firmware address_table, address / 0x20 */
-  static const uint8_t table[20][CFG_FMOPL_SLOTS] = {
+  static const uint8_t table[22][CFG_FMOPL_SLOTS] = {
     { X, X, X, X }, { X, X, X, X }, { X, X, 0, X }, { X, X, 0, 1 },  /*  0 ~  3 */
     { X, X, X, X }, { X, X, X, X }, { X, X, 0, X }, { X, X, 0, 1 },  /*  4 ~  7 */
     { 0, X, X, X }, { 0, X, X, X }, { 0, X, 1, X }, { 0, X, 1, 2 },  /*  8 ~ 11 */
     { 0, 1, X, X }, { 0, 1, X, X }, { 0, 1, 2, X }, { 0, 1, 2, 3 },  /* 12 ~ 15 */
     { 1, X, 0, X }, { 2, 3, 0, 1 }, { 0, 3, 1, 2 }, { 1, 3, 0, 2 },  /* 16 ~ 19 */
+    { 2, X, 0, 1 }, { 1, 2, 0, X },                                  /* 20 ~ 21 */
   };
   int idx = (en1 ? 8 : 0) | (ds1 ? 4 : 0) | (en2 ? 2 : 0) | (ds2 ? 1 : 0);
   if (idx == 10 && flipped) {
     idx = 16;
+  } else if (idx == 11 && flipped) {
+    idx = 20;
+  } else if (idx == 14 && flipped) {
+    idx = 21;
   } else if (idx == 15 && (flipped || mixed)) {
     idx = 16 | (flipped ? 1 : 0) | (mixed ? 2 : 0);
   }

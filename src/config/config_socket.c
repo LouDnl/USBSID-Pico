@@ -234,6 +234,7 @@ uint8_t sid_id_to_address(uint8_t id)
 
 /**
  * @brief Apply addresses to socket SID's
+ * @note Flipped needs both sockets enabled and has no effect when mirrored
  *
  */
 void apply_sid_addresses(void)
@@ -246,11 +247,16 @@ void apply_sid_addresses(void)
     | ((usbsid_config.socketTwo.dualsid ? 1 : 0)
   );
   /* Override with extended table entries for flipped/mixed variants */
-  if (idx == 10 && usbsid_config.flipped) {
+  const bool flipped = (usbsid_config.flipped && !usbsid_config.mirrored);
+  if (idx == 10 && flipped) {
     idx = 16;  /* Dual Stereo Flipped */
-  } else if (idx == 15 && (usbsid_config.flipped || usbsid_config.mixed)) {
+  } else if (idx == 11 && flipped) {
+    idx = 20;  /* Triple, dual SID in socket 2, Flipped */
+  } else if (idx == 14 && flipped) {
+    idx = 21;  /* Triple, dual SID in socket 1, Flipped */
+  } else if (idx == 15 && (flipped || usbsid_config.mixed)) {
     idx = 16
-      | (usbsid_config.flipped ? 1 : 0)  /* +1 -> 17: Quad Flipped */
+      | (flipped ? 1 : 0)                /* +1 -> 17: Quad Flipped */
       | (usbsid_config.mixed   ? 2 : 0); /* +2 -> 18: Quad Mixed, +3 -> 19: Both */
   }
 
@@ -573,32 +579,43 @@ SOCKTWO:;
 }
 
 /**
+ * @brief Pack all four SID addresses for comparison
+ *
+ * @return uint32_t one byte per SID slot
+ */
+static uint32_t packed_sid_addresses(void)
+{
+  return (((uint32_t)usbsid_config.socketOne.sid1.addr << 24)
+    | ((uint32_t)usbsid_config.socketOne.sid2.addr << 16)
+    | ((uint32_t)usbsid_config.socketTwo.sid1.addr << 8)
+    | (uint32_t)usbsid_config.socketTwo.sid2.addr);
+}
+
+/**
  * @brief Flip socket addresses and id's at runtime
+ * @note Toggles the flipped setting in RAM, a config save keeps it.
+ *       No effect with one enabled socket or mirrored sockets.
  *
  */
 void flip_sockets(void)
 {
-  /* Swap IDs between sockets */
-  uint8_t tmp_id;
-  uint8_t tmp_addr;
+  const uint32_t before = packed_sid_addresses();
 
-  /* Swap SID1 */
-  tmp_id = usbsid_config.socketOne.sid1.id;
-  tmp_addr = usbsid_config.socketOne.sid1.addr;
-  usbsid_config.socketOne.sid1.id = usbsid_config.socketTwo.sid1.id;
-  usbsid_config.socketOne.sid1.addr = usbsid_config.socketTwo.sid1.addr;
-  usbsid_config.socketTwo.sid1.id = tmp_id;
-  usbsid_config.socketTwo.sid1.addr = tmp_addr;
+  usbsid_config.flipped = !usbsid_config.flipped;
+  apply_sid_addresses();
+  if (packed_sid_addresses() == before) {
+    /* Setting and addresses did not match, or this layout cannot flip */
+    usbsid_config.flipped = !usbsid_config.flipped;
+    apply_sid_addresses();
+  }
 
-  /* Swap SID2 */
-  tmp_id = usbsid_config.socketOne.sid2.id;
-  tmp_addr = usbsid_config.socketOne.sid2.addr;
-  usbsid_config.socketOne.sid2.id = usbsid_config.socketTwo.sid2.id;
-  usbsid_config.socketOne.sid2.addr = usbsid_config.socketTwo.sid2.addr;
-  usbsid_config.socketTwo.sid2.id = tmp_id;
-  usbsid_config.socketTwo.sid2.addr = tmp_addr;
-
-  apply_runtime_config(&usbsid_config, &cfg);
+  /* Build runtime config aside, then swap it in IRQ safe */
+  RuntimeCFG new_cfg;
+  apply_runtime_config(&usbsid_config, &new_cfg);
+  apply_fmopl_config(&new_cfg);  /* FMOpl follows its SID to a new number */
+  uint32_t irq = save_and_disable_interrupts();
+  memcpy(&cfg, &new_cfg, sizeof(RuntimeCFG));
+  restore_interrupts(irq);
 
   /* Reset SID registers after fiddling with the socket configuration */
   reset_sid_registers();

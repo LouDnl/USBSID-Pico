@@ -1089,6 +1089,8 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
         case BOARD_FLIPPED:   /* flipped */
           if (buffer[2] <= 1) { /* 1 or 0 */
             usbsid_config.flipped = (bool)buffer[2];
+            apply_sid_addresses();     /* Recompute SID addresses and ids */
+            apply_fmopl_config(&cfg);  /* Keep FMOpl state in sync */
           };
           break;
         case BOARD_MIXED:     /* mixed */

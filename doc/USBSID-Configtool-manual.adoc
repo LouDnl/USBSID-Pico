@@ -182,9 +182,9 @@ image:images/configtool/screen-features-1.3.png[link="https://github.com/LouDnl/
 * *Preset auto detect*: silent auto detection while applying a socket preset (SET_CONFIG item 16, BOARD_PADETECT).
 * *USB RX ringbuffer*: buffers up to 8 incoming USB packets and prevents cracks on write-heavy tunes. Default on. Needs firmware newer than 0.8.1 and applies after saving and rebooting. Written as SET_CONFIG item 17. Stored in INI files as `rx_ring` in section `[Features]`.
 * *Mirrored*: socket 2 receives all writes of socket 1.
-* *Flipped*: socket 2 becomes socket 1 and vice versa. Firmware 0.7.0 or newer.
+* *Flipped*: socket 2 becomes socket 1 and vice versa. Needs firmware 0.7.0 or newer and both sockets enabled, has no effect with *Mirrored* on. Flips setups of 3 SIDs with firmware newer than 0.9.0 only.
 * *Mixed (Quad only)*: SID addresses of both sockets are mixed. Firmware 0.7.0 or newer.
-* *Hotflip Sockets*: `FLIP` swaps SID addresses of both sockets at once, press it again to swap back. Needs firmware 0.7.0 or newer, not available with *Mirrored* on. With one SID in one socket and two in the other, one SID stays silent until you swap back. Resets SID registers and is not saved until you save the configuration. On PCB v1.5 and newer with *Socket Change Detection on boot* on, a save or reboot restores the regular address order.
+* *Hotflip Sockets*: `FLIP` swaps SID addresses of both sockets at once, press it again to swap back. Needs firmware 0.7.0 or newer, not available with *Mirrored* on. Resets SID registers. With firmware newer than 0.9.0 it also changes the *Flipped* setting, `SAVE CFG` keeps it. With older firmware, a setup of 3 SIDs has one silent SID until you swap back, and a save or reboot can restore the regular address order.
 
 *PCB v1.3+ options*:
 
