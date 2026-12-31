@@ -264,7 +264,7 @@ usplayer --mirror -f tune.sid             # socket two is source
 |===
 
 * 4U cannot report empty sockets, name those that hold a SID
-* Playback starts about 0.2 seconds late
+* Sound comes 60 ms late, `--hardsid-buffer MS` sets this from 20 to 500. Raise it when playback has gaps
 * SIDs of a HardSID run at 1 MHz. Tempo and pitch are corrected, envelopes are 1.5 percent fast for PAL tunes and 2.2 percent slow for NTSC tunes
 * `-rr`, `--mirror` and output `onboard` do not work on a HardSID
 * Tested on Linux. Builds for macOS and Windows have it too, but were not tried on a device yet
