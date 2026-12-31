@@ -251,6 +251,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - drop a SysEx that fills the 64 byte buffer instead of passing a truncated message to `process_sysex()`
 * Fix the ASID buffer writing past its end when it grows
   - move the tail of wrapped data to the new end when the start portion does not fit in the added space
+* Document INI file writing, socket hotflip, audio switch toggle, SIDKick-pico defaults and SID mute in the ConfigTool manual
+  - list which settings of an INI file are not written to the board and warn about chip types and socket voltage
+  - regenerate the PDF
   - keep the write index inside the buffer and hold the buffer IRQ during the move
 * Fix a SIDEmu ID read writing past the end of its buffer, store at most 16 characters
 * Fix crashes and wrong config fields in `cfg_usbsid`
