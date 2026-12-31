@@ -197,6 +197,22 @@ jobs:
               extra_cmake_args: "",
             }
           - {
+              buildname: Pico2_USB_Net,
+              directory: pico2_usbnet,
+              pico_board: pico2,
+              pico_platform: rp2350-arm-s,
+              withemulator: 0,
+              extra_cmake_args: "-DENABLE_USB_NET=1",
+            }
+          - {
+              buildname: Pico2_Emulator_USB_Net,
+              directory: pico2_em_usbnet,
+              pico_board: pico2,
+              pico_platform: rp2350-arm-s,
+              withemulator: 1,
+              extra_cmake_args: "-DENABLE_USB_NET=1",
+            }
+          - {
               buildname: Pico2_W,
               directory: pico2w,
               pico_board: pico2_w,
