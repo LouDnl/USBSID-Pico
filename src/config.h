@@ -138,6 +138,7 @@ typedef struct NetConfig {
     bool bt_nsd_enabled    : 1;
     bool discovery_enabled : 1;
     uint8_t usbnet_ip_mode : 2;  /* USB net only: USBNET_IP_MODE_* */
+    bool usbnet_enabled    : 1;  /* USB net only: latched at boot */
   } flags;
 #if defined(USE_USB_NET)
   /* USB net static mode addresses, dotted order, 0.0.0.0 = unset */
@@ -177,6 +178,7 @@ typedef struct NetConfig {
     .bt_nsd_enabled = false, \
     .discovery_enabled = true, \
     .usbnet_ip_mode = USBNET_IP_MODE_DEFAULT, \
+    .usbnet_enabled = false, \
   }, \
 }
 
@@ -427,7 +429,7 @@ extern const char    *pcb_version;
  *   76543210
  * 0b00000000 = default at source, compilation defines what is and is not enabled
  * 0 = Pico type: 0 Pico1, 1 Pico2
- * 1 = Unused
+ * 1 = USB network (CDC-NCM): 0 No, 1 Yes
  * 2 = RGB LED onboard: 0 No, 1 Yes
  * 3 = PIO Uart: 0 No, 1 Yes
  * 4 = Wifi & Bluetooth onboard: 0 No, 1 Yes
@@ -441,14 +443,16 @@ static const uint8_t us_features = (
 #if defined(PICO_RP2350)
   | (1 << 0)
 #endif
-  /* 1 Unused */
+#if defined(USE_USB_NET) /* Also enables WIFI_READ_IP command */
+  | (1 << 1)
+#endif
 #if defined(USE_RGB)
   | (1 << 2)
 #endif
 #if defined(USE_PIO_UART)
   | (1 << 3)
 #endif
-#if defined(USE_NET) || defined(USE_USB_NET) /* Also enables WIFI_READ_IP command */
+#if defined(USE_NET) /* Also enables WIFI_READ_IP command */
   | (1 << 4)
 #endif
 #if defined(USE_NSD) /* Also enables DISCOVERY_ENABLE command */
@@ -464,6 +468,7 @@ static const uint8_t us_features = (
 
 /* Const feature variables */
 static const bool is_rp2350     = (us_features & US_FEATURE_RP2350);    /* 0 0b00000001 */
+static const bool has_usbnet    = (us_features & US_FEATURE_USBNET);    /* 1 0b00000010 */
 static const bool has_rgb_vu    = (us_features & US_FEATURE_RGBVU);     /* 2 0b00000100 */
 static const bool has_pio_uart  = (us_features & US_FEATURE_PIOUART);   /* 3 0b00001000 */
 static const bool has_net       = (us_features & US_FEATURE_NET);       /* 4 0b00010000 */

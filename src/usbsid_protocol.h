@@ -57,11 +57,12 @@
 #ifndef _USBSID_PROTOCOL_DEFS_
 #define _USBSID_PROTOCOL_DEFS_
 
-/* US_FEATURES reply bits, bit 1 (0x02) is unused */
+/* US_FEATURES reply bits */
 #define USBSID_FEATURE_RP2350            0x01  /* Pico2 (RP2350), unset on Pico1 (RP2040) */
+#define USBSID_FEATURE_USBNET            0x02  /* USB net (CDC-NCM) built in, switched with SET_USBNET, WIFI_READ_IP reports live state */
 #define USBSID_FEATURE_RGBVU             0x04  /* RGB LED onboard */
 #define USBSID_FEATURE_PIOUART           0x08  /* PIO UART */
-#define USBSID_FEATURE_NET               0x10  /* WiFi/Bluetooth or USB net, WIFI_READ_IP reports live state */
+#define USBSID_FEATURE_NET               0x10  /* WiFi/Bluetooth, WIFI_READ_IP reports live state */
 #define USBSID_FEATURE_NSD               0x20  /* Network SID Device, enables DISCOVERY_ENABLE */
 #define USBSID_FEATURE_SIDSTREAM         0x40  /* SID stream interface (USB interface 7) built in */
 #define USBSID_FEATURE_EMULATOR          0x80  /* Embedded SID player & emulator */
@@ -264,6 +265,7 @@ enum ConfigSubCommands
   TOGGLE_AUDIO        = 0x88,  /* Toggle mono <-> stereo (v1.3+ boards only) */
   SET_AUDIO           = 0x89,  /* Set mono <-> stereo (v1.3+ boards only) */
   SET_INBAND          = 0x8A,  /* Byte 2 = 0/1, in-band config mode, byte 3 = 1 saves config */
+  SET_USBNET          = 0x8B,  /* Byte 2 = 0/1, USB net interface, USB net only (auto save and reboot on change), state in READ_NETCFG byte 61 bit 6 */
   LOCK_AUDIO          = 0x90,  /* Locks the audio switch into it's current state (v1.3+ boards only) */
   GET_AUDIO           = 0x91,  /* Get current audio switch setting */
 
@@ -483,12 +485,12 @@ enum NetModes
 
 /**
  * @brief US_FEATURES reply bits, values from USBSID_FEATURE_*
- * Bit 1 (0x02) is unused
  *
  */
 enum USFeatures
 {
   US_FEATURE_RP2350    = USBSID_FEATURE_RP2350,
+  US_FEATURE_USBNET    = USBSID_FEATURE_USBNET,
   US_FEATURE_RGBVU     = USBSID_FEATURE_RGBVU,
   US_FEATURE_PIOUART   = USBSID_FEATURE_PIOUART,
   US_FEATURE_NET       = USBSID_FEATURE_NET,

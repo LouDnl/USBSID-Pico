@@ -289,6 +289,8 @@ image:images/software/denise-sid-config.png[link="https://github.com/LouDnl/USBS
 Your board answers a UDP broadcast on port `6581` whose first 9 bytes are the ASCII string `SidDevice` with `SidDevice,<hostname>,<board description>`. ACID 64 and JSidplay2 use this to fill their device lists. If the board doesn't show up automatically, use its configured hostname or IP directly. This responder listens on UDP port `6581`, also when your TCP port is changed, and can be switched off with its `Discovery Enabled` setting, see the `USBSID-Pico-firmware-manual` file. The board's IP address is printed by `cfg_usbsid -wifis`.
 
 ==== Connecting
+`pico2` firmware builds with `_usbnet` in their name offer the same server over the USB cable, for boards without WiFi. Switch it on once with `cfg_usbsid -unen 1`, the board saves and reboots. Your computer gets an address from the board, use `192.168.65.1` as its IP address in your client. See `USB Network Enabled` in the firmware manual for its warnings, for example with several boards on one computer. +
+
 Add your board as a Network SID Device host in your client's settings using its IP address and port `6581` (its default, configurable with the `cfg_usbsid` commandline tool). USB stays fully functional at the same time. Whichever transport writes to the SID bus first keeps it until it goes idle. A network client and a USB client can share a board but only one drives the SID chips at a time.
 
 ==== Multi-SID

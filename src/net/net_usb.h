@@ -56,6 +56,7 @@
 
 /* net_usb_link_state() codes, same values as the WIFI_READ_IP state byte */
 enum {
+  NET_USB_CODE_OFF        = 0,  /* Disabled in net_cfg at boot */
   NET_USB_CODE_DOWN       = 1,  /* USB not mounted or suspended */
   NET_USB_CODE_CONNECTING = 2,  /* Link up, no IP address yet */
   NET_USB_CODE_CONNECTED  = 3,  /* Link up with IP: lease, static or server */
@@ -74,9 +75,17 @@ void net_usb_mac_setup(void);
  *
  * Load net_cfg, take its IP config as the applied IP config, set up the MAC,
  * lwIP and the netif, open the NSD listener and discovery per net_cfg. Call
- * after config load, before tud_connect().
+ * after config load, before tud_connect(). Only load net_cfg when USB net is
+ * disabled.
  */
 void net_usb_init(void);
+
+/**
+ * @brief Return whether USB net runs, latched by net_usb_init()
+ *
+ * @return bool true with lwIP, netif and NCM descriptors active
+ */
+bool net_usb_is_enabled(void);
 
 /**
  * @brief Service the USB network transport, core 0 loop after tud_task()
@@ -107,7 +116,7 @@ void net_usb_apply_nsd(void);
 /**
  * @brief Return the USB network state
  *
- * @return uint8_t NET_USB_CODE_DOWN, _CONNECTING or _CONNECTED
+ * @return uint8_t NET_USB_CODE_OFF, _DOWN, _CONNECTING or _CONNECTED
  */
 uint8_t net_usb_link_state(void);
 

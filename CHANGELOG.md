@@ -41,6 +41,13 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - drop writes to other slots and mute SIDs while config mode is on
   - leave config mode on exit write, 5 s idle, SID reset and USB reset
   - add reply type M to write_back_data
+* Add a runtime switch for the USB network interface
+  - add config command `SET_USBNET` (0x8B), saves the network config and reboots on change, off by default
+  - report its state in `READ_NETCFG` byte 61 bit 6 and its build option in `US_FEATURES` bit 1, bit 4 reports WiFi and Bluetooth only
+  - present USB descriptors without the network interface while it is off, identical to a build without USB network
+  - start lwIP, DHCP and the NSD server only while it is on
+  - accept `WIFI_SET_HOSTNAME` on USB network builds, keep the switch on `WIFI_FORGET`
+  - document the switch and its address conflicts in the firmware manual
 * Add blind clone chips for chips that cannot be probed or read back
   - the clone gate sets their SID type without probe and readback and reports it as unverified
   - send the board config SID types to blind chips at boot and on config apply

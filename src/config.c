@@ -440,7 +440,8 @@ void read_net_config(NetConfig* config)
   | (config->flags.nsd_enabled << 1)
   | (config->flags.bt_nsd_enabled << 2)
   | (config->flags.discovery_enabled << 3)
-  | (config->flags.usbnet_ip_mode << 4));  /* Bits 4-5 */
+  | (config->flags.usbnet_ip_mode << 4)    /* Bits 4-5 */
+  | (config->flags.usbnet_enabled << 6));
 
   net_config_array[62] = END_BYTE; /* Mark end of net_config */
   net_config_array[63] = TERMINATION_BYTE; /* Terminator byte */
@@ -1442,6 +1443,24 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
 #endif /* USE_NET */
       break;
 #if defined(USE_USB_NET)
+    case SET_USBNET:
+      usCFG("SET_USBNET %u\n", buffer[1]);
+      if (buffer[1] > 1) break;
+      if (net_cfg.flags.usbnet_enabled == (bool)buffer[1]) break;  /* Unchanged, no save and no reboot */
+      net_cfg.flags.usbnet_enabled = (bool)buffer[1];
+      save_net_config(&net_cfg);
+      usCFG("Rebooting\n");
+      mcu_reset(); /* Point of no return */
+      break;
+    case WIFI_SET_HOSTNAME:
+    {
+      usCFG("WIFI_SET_HOSTNAME\n");
+      uint8_t len = buffer[1];
+      if (len > sizeof(net_cfg.hostname) - 1) len = sizeof(net_cfg.hostname) - 1;
+      memset(net_cfg.hostname, 0, sizeof(net_cfg.hostname));
+      memcpy(net_cfg.hostname, &buffer[2], len);
+      break; /* Applied by WIFI_APPLY */
+    }
     case NSD_ENABLE:
       usCFG("NSD_ENABLE: %u\n", buffer[1]);
       if (buffer[1] <= 1) net_cfg.flags.nsd_enabled = (bool)buffer[1];
@@ -1491,6 +1510,7 @@ void handle_config_request(uint8_t * buffer, uint32_t size)
     case WIFI_FORGET:
       usCFG("WIFI_FORGET\n");
       default_net_config(&net_cfg);
+      net_cfg.flags.usbnet_enabled = net_usb_is_enabled();  /* Only SET_USBNET switches it */
       save_net_config(&net_cfg);
       net_usb_apply();
       break;

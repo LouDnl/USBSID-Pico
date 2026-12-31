@@ -117,7 +117,7 @@ Chip and SID types in a file must match the chips in your sockets. On PCB v1.5 a
 
 Some settings are stored in an INI file but not written by that question:
 
-* *Network*: WiFi switch, SSID, hostname, NSD switch, port and discovery fill in the Network screen, press `APPLY` there to send them. A WiFi password is never stored. The file does contain your WiFi name, keep that in mind before sharing it.
+* *Network*: WiFi switch, SSID, hostname, NSD switch, port and discovery fill in the Network screen, press `APPLY` there to send them. A WiFi password is never stored. The file does contain your WiFi name, keep that in mind before sharing it. A `_usbnet` firmware stores and loads no WiFi settings, its on/off switch, IP mode and static address are not part of an INI file.
 * *Clock link* and *MIDI UART in*: a value that differs from your board is only mentioned in the log, because changing it reboots the board. Set it on the Clock or MIDI screen.
 
 MIDI state (channels, patches, arpeggiator tables and CC map) and the Bluetooth setting are not stored in INI files.
@@ -238,7 +238,7 @@ Values can be entered as decimal, `$hex` or `0xhex`. Writes and captures go to b
 === Network screen
 image:images/configtool/screen-network.png[link="https://github.com/LouDnl/USBSID-Pico/blob/master/doc/images/configtool/screen-network.png",width="600"] +
 
-Shown for a connected board with network support, firmware 0.8.0 or newer. These settings have their own flash area: `SAVE CFG` and `WRITE CFG` do not cover them, <<INI files>> store them without the WiFi password. Press `READ` first.
+Shown for a connected board with WiFi support (`_net` firmware 0.8.0 or newer) or USB network support (`_usbnet` firmware newer than 0.9.0). These settings have their own flash area: `SAVE CFG` and `WRITE CFG` do not cover them, <<INI files>> store them without the WiFi password. Press `READ` first.
 
 * *Status*: link, NSD session, signal strength (RSSI) and IP address.
 * *WiFi*: enable switch, SSID, PSK (WiFi password) and hostname. A stored PSK cannot be read back, leave its field empty to keep it. Switching WiFi off needs a reboot.
@@ -246,6 +246,23 @@ Shown for a connected board with network support, firmware 0.8.0 or newer. These
 * *Bluetooth*: NSD over Bluetooth. Switching it applies and saves at once.
 
 `APPLY` sends changed WiFi and NSD fields, saves and applies them, with a confirmation for WiFi changes. `FORGET` resets WiFi credentials, hostname and NSD settings to defaults, also after a confirmation. Which sections are shown depends on firmware support.
+
+==== USB network
+A Pico2 board with a `_usbnet` firmware shows a USB network section instead of WiFi and Bluetooth. NSD settings work as described above, over the USB cable.
+
+* *USB network enabled*: switches at once after a confirmation, off by default. Your board saves and reboots, Configtool reconnects. Press `READ` again afterwards.
+* *Hostname*: name of your board on this network.
+* *IP mode*: `DHCP server` (default, your board is `192.168.65.1` and gives your computer an address), `Static`, or `DHCP client` (needs a bridge on your computer to a network with a DHCP server).
+* *Static IP address*, *Netmask* and *Gateway* (optional): used in static mode only.
+
+`APPLY` sends changed values, with a confirmation for IP mode and address changes. `FORGET` resets hostname, NSD and address settings to defaults and keeps the on/off switch.
+
+[WARNING]
+====
+* Every board uses `192.168.65.1` in its default IP mode: enable USB network on one board per computer.
+* Docker Desktop uses `192.168.65.0/24` by default, change either of them in that case.
+* Flashing firmware with another build date switches USB network off.
+====
 
 === Clone chip screens
 A navigation entry appears for each supported clone chip type present in a socket: FPGASID, ARMSID, ARM2SID, PDsid, SIDKick-pico (`SKPICO`), BackSID and SIDEmu. These screens need firmware with clone chip commands. `USBSID-Pico-clone-chips-manual` covers wiring and per chip behaviour.

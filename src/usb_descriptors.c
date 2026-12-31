@@ -49,6 +49,7 @@ extern uint64_t mcu_get_unique_id(void);
 #define USB_PID 0x4011  /* USBSID uses TinyUSB variation ~ 1x CDC + 1x MIDI (Vendor not included) */
 #define USB_VID 0xCAFE  /* USBSID uses TinyUSB default - Previous versions used 0x5553 */
 #define USB_BCD 0x0210
+#define USB_BCD_DEVICE_NCM 0x0102  /* bcdDevice with USB net enabled */
 
 /* Device Descriptors */
 tusb_desc_device_t const desc_device =
@@ -69,10 +70,8 @@ tusb_desc_device_t const desc_device =
     .idProduct          = USB_PID,
     /* Needs a bump when Vendor itf number changes due to Windows registry caching:
        0x0100 = layout without SID stream itf 7, 0x0101 = with (USE_SID_STREAM),
-       0x0102 = with CDC-NCM network itf pair (USE_USB_NET, stream on or off) */
-#if defined(USE_USB_NET)
-    .bcdDevice          = 0x0102,  /* Device release number in binary-coded decimal */
-#elif defined(USE_SID_STREAM)
+       USB_BCD_DEVICE_NCM = with CDC-NCM network itf pair (USB net enabled, stream on or off) */
+#if defined(USE_SID_STREAM)
     .bcdDevice          = 0x0101,  /* Device release number in binary-coded decimal */
 #else
     .bcdDevice          = 0x0100,  /* Device release number in binary-coded decimal */
@@ -88,10 +87,18 @@ tusb_desc_device_t const desc_device =
 /**
  * @brief TinyUSB descriptor callback, invoked when GET DEVICE DESCRIPTOR is received
  *
- * @return uint8_t const* pointer to the static `desc_device` descriptor
+ * @return uint8_t const* pointer to a static device descriptor
  */
 uint8_t const * tud_descriptor_device_cb(void)
 {
+#if defined(USE_USB_NET)
+  if (net_usb_is_enabled()) {
+    static tusb_desc_device_t desc_device_ncm;
+    desc_device_ncm = desc_device;
+    desc_device_ncm.bcdDevice = USB_BCD_DEVICE_NCM;
+    return (uint8_t const *) &desc_device_ncm;
+  }
+#endif
   return (uint8_t const *) &desc_device;
 }
 
@@ -248,6 +255,24 @@ uint8_t const desc_fs_configuration[] =
 #define MS_OS_20_DESC_LEN         (0x0A + 0x08 + (MS_OS_20_FUNC_SUBSETS * MS_OS_20_FUNC_SUBSET_LEN) + MS_OS_20_NCM_SUBSET_LEN)
 #define BOS_TOTAL_LEN             (TUD_BOS_DESC_LEN + TUD_BOS_WEBUSB_DESC_LEN + TUD_BOS_MICROSOFT_OS_DESC_LEN)
 
+#if defined(USE_USB_NET)
+/* Descriptor lengths without the NCM parts, which are last in both sets */
+#define CONFIG_BASE_LEN           (CONFIG_TOTAL_LEN - NCM_DESC_LEN)
+#define MS_OS_20_BASE_LEN         (MS_OS_20_DESC_LEN - MS_OS_20_NCM_SUBSET_LEN)
+
+/**
+ * @brief Write a little endian 16 bit descriptor field
+ *
+ * @param uint8_t * p field address
+ * @param uint16_t v value
+ */
+static void desc_put_u16(uint8_t *p, uint16_t v)
+{
+  p[0] = TU_U16_LOW(v);
+  p[1] = TU_U16_HIGH(v);
+}
+#endif /* USE_USB_NET */
+
 /* BOS Descriptor is required for WebUSB */
 uint8_t const desc_bos[] =
 {
@@ -264,15 +289,24 @@ uint8_t const desc_bos[] =
 /**
  * @brief TinyUSB BOS descriptor callback, required for WebUSB
  *
- * @return uint8_t const* pointer to the static `desc_bos` descriptor
+ * @return uint8_t const* pointer to a static BOS descriptor
  */
 uint8_t const * tud_descriptor_bos_cb(void)
 {
+#if defined(USE_USB_NET)
+  if (!net_usb_is_enabled()) {
+    /* Patch wMSOSDescriptorSetTotalLength of the MS OS 2.0 capability */
+    static uint8_t desc_bos_base[sizeof(desc_bos)];
+    memcpy(desc_bos_base, desc_bos, sizeof(desc_bos));
+    desc_put_u16(&desc_bos_base[TUD_BOS_DESC_LEN + TUD_BOS_WEBUSB_DESC_LEN + 24], MS_OS_20_BASE_LEN);
+    return desc_bos_base;
+  }
+#endif
   return desc_bos;
 }
 
 /* MS hassle */
-uint8_t const desc_ms_os_20[] =
+static uint8_t const desc_ms_os_20[] =
 {
   // Set header: length, type, windows version, total length
   U16_TO_U8S_LE(0x000A), U16_TO_U8S_LE(MS_OS_20_SET_HEADER_DESCRIPTOR), U32_TO_U8S_LE(0x06030000), U16_TO_U8S_LE(MS_OS_20_DESC_LEN),
@@ -363,7 +397,25 @@ TU_VERIFY_STATIC(MS_OS_20_DESC_LEN == 206, "MS OS 2.0 length out of sync");
 #endif
 #endif /* USE_USB_NET */
 
-extern uint8_t const desc_ms_os_20[];
+/**
+ * @brief Return the Microsoft OS 2.0 descriptor set
+ *
+ * @return uint8_t const* static descriptor set, total length at offset 8
+ */
+uint8_t const *usb_desc_ms_os_20(void)
+{
+#if defined(USE_USB_NET)
+  if (!net_usb_is_enabled()) {
+    /* Drop the NCM subset, patch set and configuration subset lengths */
+    static uint8_t desc_ms_os_20_base[MS_OS_20_BASE_LEN];
+    memcpy(desc_ms_os_20_base, desc_ms_os_20, MS_OS_20_BASE_LEN);
+    desc_put_u16(&desc_ms_os_20_base[0x08], MS_OS_20_BASE_LEN);
+    desc_put_u16(&desc_ms_os_20_base[0x0A + 0x06], MS_OS_20_BASE_LEN - 0x0A);
+    return desc_ms_os_20_base;
+  }
+#endif
+  return desc_ms_os_20;
+}
 
 /**
  * @brief TinyUSB descriptor callback, invoked when GET CONFIGURATION DESCRIPTOR is received
@@ -372,11 +424,22 @@ extern uint8_t const desc_ms_os_20[];
  *       transfer to complete
  *
  * @param uint8_t index unused, only a single configuration is supported
- * @return uint8_t const* pointer to the static `desc_fs_configuration` descriptor
+ * @return uint8_t const* pointer to a static configuration descriptor
  */
 uint8_t const * tud_descriptor_configuration_cb(uint8_t index)
 {
   (void) index; // for multiple configurations
+
+#if defined(USE_USB_NET)
+  if (!net_usb_is_enabled()) {
+    /* Drop the NCM interface pair, patch wTotalLength and bNumInterfaces */
+    static uint8_t desc_fs_base[CONFIG_BASE_LEN];
+    memcpy(desc_fs_base, desc_fs_configuration, CONFIG_BASE_LEN);
+    desc_put_u16(&desc_fs_base[2], CONFIG_BASE_LEN);
+    desc_fs_base[4] = ITF_NUM_NCM;
+    return desc_fs_base;
+  }
+#endif
 
   return desc_fs_configuration;
 }

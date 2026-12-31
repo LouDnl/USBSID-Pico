@@ -770,12 +770,17 @@ static void usb_net_link_set(bool up)
 /**
  * @brief Initialize the USB network transport, core 0 only
  *
+ * Only load net_cfg when USB net is disabled.
  */
 void net_usb_init(void)
 {
   usNFO("\n");
-  usUNET("Init USB network (NCM)\n");
   load_net_config(&net_cfg);
+  if (!net_cfg.flags.usbnet_enabled) {
+    usUNET("USB network (NCM) disabled\n");
+    return;
+  }
+  usUNET("Init USB network (NCM)\n");
   usb_net_addr_cfg_take();
   net_usb_mac_setup();
   nsd_init();
@@ -790,6 +795,16 @@ void net_usb_init(void)
 
   /* Listener and discovery bind IP_ANY, addressing starts on link up */
   usb_net_apply_nsd_config(&net_cfg);
+}
+
+/**
+ * @brief Return whether USB net runs, latched by net_usb_init()
+ *
+ * @return bool true with lwIP, netif and NCM descriptors active
+ */
+bool net_usb_is_enabled(void)
+{
+  return usb_net_ready;
 }
 
 /**
@@ -843,11 +858,12 @@ void net_usb_apply_nsd(void)
 /**
  * @brief Return the USB network state
  *
- * @return uint8_t NET_USB_CODE_DOWN, _CONNECTING or _CONNECTED
+ * @return uint8_t NET_USB_CODE_OFF, _DOWN, _CONNECTING or _CONNECTED
  */
 uint8_t net_usb_link_state(void)
 {
-  if (!usb_net_ready || !link_up) return NET_USB_CODE_DOWN;
+  if (!usb_net_ready) return NET_USB_CODE_OFF;
+  if (!link_up) return NET_USB_CODE_DOWN;
   if (ip4_addr_isany_val(*netif_ip4_addr(&usb_netif))) return NET_USB_CODE_CONNECTING;
   return NET_USB_CODE_CONNECTED;
 }

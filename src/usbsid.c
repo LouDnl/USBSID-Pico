@@ -271,6 +271,10 @@ int __no_inline_not_in_flash_func(do_buffer_tick)(int top, int step)
 
 /* usbsid_config.rx_ring latched once at boot in main, core 0 only */
 static bool rx_ring_on = false;
+#if defined(USE_USB_NET)
+/* USB net state, set at boot before core1 enters its main loop */
+static bool usb_net_on = false;
+#endif
 /* Set by rx_ring_task around process_buffer, core 0 only */
 static volatile bool rx_nested = false;
 /* MIDI interfaces with data held back while rx_nested */
@@ -1091,8 +1095,9 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
           if (request->wIndex == 7) {
             /* Get Microsoft OS 2.0 compatible descriptor */
             uint16_t total_len;
-            memcpy(&total_len, desc_ms_os_20+8, 2);
-            return tud_control_xfer(rhport, request, (void*)(uintptr_t) desc_ms_os_20, total_len);
+            uint8_t const *desc = usb_desc_ms_os_20();
+            memcpy(&total_len, desc+8, 2);
+            return tud_control_xfer(rhport, request, (void*)(uintptr_t) desc, total_len);
           } else {
             return false;
           }
@@ -1140,7 +1145,7 @@ void __us_noreturn core0_loop(void)
     stream_task();  /* SID memory stream, own vendor interface */
 #endif
 #if defined(USE_USB_NET)
-    net_usb_task();  /* USB network (NCM): lwIP input, timers, TX flush */
+    if __us_unlikely(usb_net_on) net_usb_task();  /* USB network (NCM): lwIP input, timers, TX flush */
 #endif
     #if 0
     cdc_task();  /* Only use this if no callbacks */
@@ -1263,6 +1268,9 @@ void __us_noreturn core1_loop(void)
      * Core1 handles SID bus writes for NSD input.
      * The WiFi/Bluetooth transports are polled from core 0.
      */
+    #if defined(USE_USB_NET)
+    if __us_unlikely(usb_net_on)
+    #endif
     nsd_drain_task();
     #endif
 
@@ -1670,6 +1678,7 @@ int main()
   /* Loads net_cfg, sets up the USB network netif and NSD listener.
    * Runs before tud_connect(): the NCM MAC string needs the MAC. */
   net_usb_init();
+  usb_net_on = net_usb_is_enabled();
   #endif /* USE_USB_NET */
 
   /* Init SID states */
@@ -1723,9 +1732,7 @@ int main()
     #endif
     if (has_pio_uart)  usDBG("  - PIO Uart\n");
     if (has_net)       usDBG("  - WiFi & Bluetooth\n");
-    #if defined(USE_USB_NET)
-    if (has_net)       usDBG("  - USB Ethernet\n");
-    #endif
+    if (has_usbnet)    usDBG("  - USB Ethernet\n");
     if (has_nsd)       usDBG("    - with Network SID Device\n");
     if (has_emulator)  usDBG("  - Embedded USBSID-Player\n");
     if (has_emulator)  usDBG("    - with Cynthcart (© Paul Slocum)\n");

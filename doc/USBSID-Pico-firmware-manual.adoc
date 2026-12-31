@@ -37,7 +37,7 @@ A `v1.0` or `v1.3` firmware does not switch on SID socket power on a `v1.5` boar
 `usbsidA-BC.uf2` examples: `usbsidpico-v1.0-rgb.uf2`, `usbsidpico2_w-v1.3.uf2` or `usbsidpico2-v1.5-rgb_em`. +
 A: The pico board type e.g. `pico`, `pico2`, `pico_w` or `pico2_w` +
 B: The PCB version e.g. `v1.0`, `v1.3` or `v1.5` +
-C: A combination of optional features e.g. `-rgb`, `_em` or `_net`
+C: A combination of optional features e.g. `-rgb`, `_em`, `_net` or `_usbnet`
 
 === Firmware naming per Pico type
 Firmwares suitable for rp2040 Pico1 boards start with `usbsidpico-`
@@ -57,7 +57,8 @@ Firmware naming suited for the pico 1 always start with `usbsidpico-` +
 Firmware naming suited for the pico 2 always start with `usbsidpico2-` +
 `usbsidpico2-v1.X.uf2` for regular green rp2350 Pico2 boards. +
 `usbsidpico2-v1.X-rgb.uf2` for black clone rp2350 Pico2 boards with RGB LED onboard. +
-`usbsidpico2_w-v1.X.uf2` for regular green rp2350 Pico2W boards.
+`usbsidpico2_w-v1.X.uf2` for regular green rp2350 Pico2W boards. +
+`usbsidpico2-v1.X_usbnet.uf2` for rp2350 Pico2 boards, with USB network support.
 
 === Firmwares with embedded USBSID-Player and C64 Midi applications
 Firmwares ending with `_em` have an embedded USBSID-Player that can play PSID and RSID tunes and PSID64 PRG/P00 files and can start Cynthcart or SID SYNTH via CC commands. Both use the same embedded player core. +
@@ -66,6 +67,13 @@ This USBSID-Player is still in active development and some tunes might not work 
 The embedded player needs a lot of RAM (80% on rp2040, 40% on rp2350) and an overclocked CPU. It is built for every Pico type. On `pico2_w` it comes bundled with Network SID Device support (`_em_net`). +
 **WARNING!** Whenever the embedded player, Cynthcart or SID SYNTH is used your Pico MCU is overclocked to 250MHz. Passive cooling _might/could_ be needed. +
 See the `USBSID-Player-manual` and `USBSID-Pico-Embedded-C64-Midi-Applications-manual` files for more information.
+
+=== Firmwares with USB network support
+Firmwares ending with `_usbnet` are an optional choice for Pico2 boards without WiFi. They add a network interface over the USB cable with the Network SID Device (NSD) server on it. Every other feature equals that of a firmware without `_usbnet` in its name. +
+For example `usbsidpico2-v1.5_usbnet.uf2`, `usbsidpico2-v1.5-rgb_usbnet.uf2` or, with embedded USBSID-Player, `usbsidpico2-v1.5_em_usbnet.uf2` +
+Choose a regular firmware if you do not play from NSD clients: USB network support takes about 170KB of extra RAM, also while it is switched off. +
+This interface is off after flashing, see <<usb-network-enabled>> for how to switch it on and for its warnings. +
+There is no `_usbnet` firmware for `pico`, `pico_w` and `pico2_w` boards. Use a `_net` firmware for NSD over WiFi on `pico_w` and `pico2_w`.
 
 
 == How to flash your Pico
@@ -503,17 +511,38 @@ Available options are: +
 `False`, `True`
 
 === WiFi state and IP address
-_`pico_w`/`pico2_w` boards firmware with _net only_ +
-Two read-only queries report the WiFi connection: +
+_`pico_w`/`pico2_w` boards firmware with _net and `pico2` boards firmware with _usbnet only_ +
+Two read-only queries report the WiFi or USB network connection: +
 `WIFI_STATUS` replies with 4 bytes: link (`0` down, `1` connected), NSD session (`0` no session, `1` active), RSSI valid (`1` valid, `0` not available) and the RSSI in dBm as a signed byte (`0` when not valid). The link and RSSI valid bytes are `0xFF` when firmware is built without network support, its session byte is `0xFF` when it is built without NSD. USB network builds report the USB network link and RSSI valid `0`. RSSI valid is also `0` without a WiFi connection, during a heavy bus operation or when the RSSI read fails. +
-`WIFI_READ_IP` replies with 5 bytes, the WiFi state followed by an IPv4 address, first octet first. State `0` is off (WiFi not started), `1` down (no link, waiting to connect), `2` connecting, `3` connected and `0xFF` firmware built without WiFi. The address bytes are zero unless that state is `3`. +
+`WIFI_READ_IP` replies with 5 bytes, the WiFi state followed by an IPv4 address, first octet first. State `0` is off (WiFi not started, USB network disabled), `1` down (no link, waiting to connect), `2` connecting, `3` connected and `0xFF` firmware built without WiFi. The address bytes are zero unless that state is `3`. +
 The commandline configtool prints both with `cfg_usbsid -wifis` (RSSI `N/A` when not valid), and `cfg_usbsid -rnc` prints its IP address with network config.
 
+[#usb-network-enabled]
+=== USB Network Enabled
+_`pico2` boards firmware with _usbnet only_ +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-unen`, `-unipm`, `-unst`, `-unapply`_ +
+Adds a USB network interface (CDC-NCM) to the board and runs the NSD server on it: NSD clients on your computer reach the board over its USB cable without WiFi. Off by default: a disabled interface is not visible to your computer. +
+`cfg_usbsid -unen 1` (on) or `cfg_usbsid -unen 0` (off), the board saves and reboots when its value changes. +
+In its default IP mode the board has address `192.168.65.1` and gives your computer an address with DHCP. +
+
+[WARNING]
+====
+* Every board uses the same address `192.168.65.1` in its default IP mode. Two boards with USB network enabled on one computer conflict: enable it on one board only, or give the other board an address in another subnet with `-unipm static` and `-unst`.
+* The network `192.168.65.0/24` can already be in use on your computer, Docker Desktop uses it by default. Change either of them in that case.
+* Do not bridge this interface into a network with its own DHCP server while the board is in its default IP mode.
+* NSD has no password: every program that reaches this address can play on the board and take its SID bus.
+* Flashing firmware with another build date resets the network config, USB network is off afterwards.
+====
+
+Protocol details for host tool authors: feature bit 1 (`0x02`) of `US_FEATURES` reports a build with USB network, `SET_USBNET` (`0x8B`, value 0 or 1) saves the network config and reboots, a value equal to the current setting does nothing. This setting is read back in the `READ_NETCFG` reply byte 61, bit 6. `WIFI_FORGET` keeps it. +
+Available options are: +
+`False`, `True`
+
 === NSD Enabled
-_`pico_w`/`pico2_w` boards firmware with _net only_ +
-_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-nsden`, `-nsdp`, `-wapply`_ +
-Enables the Network SID Device (NSD) server, a TCP listener (default port `6581`) plus a UDP discovery responder. NSD clients such as ACID 64, JSidplay2 and SIDPlay find and drive the board over your LAN. Only one NSD session (WiFi or Bluetooth) is active at a time. USB has priority over the SID bus. +
-Changes to `NSD Enabled` and `Discovery Enabled` apply at once, no reboot needed. Disabling NSD closes the listener and ends a running TCP NSD session. A new port applies on `-wapply`, which also saves the network config. A listener that cannot bind its port retries every second. +
+_`pico_w`/`pico2_w` boards firmware with _net and `pico2` boards firmware with _usbnet only_ +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-nsden`, `-nsdp`, `-wapply` (WiFi) or `-unapply` (USB network)_ +
+Enables the Network SID Device (NSD) server, a TCP listener (default port `6581`) plus a UDP discovery responder. NSD clients such as ACID 64, JSidplay2 and SIDPlay find and drive the board over your LAN. Only one NSD session (WiFi, Bluetooth or USB network) is active at a time. USB has priority over the SID bus. +
+Changes to `NSD Enabled` and `Discovery Enabled` apply at once, no reboot needed. Disabling NSD closes the listener and ends a running TCP NSD session. A new port applies on `-wapply` or `-unapply`, which also saves the network config. A listener that cannot bind its port retries every second. +
 Firmware v0.9.1 and newer takes one cycle off every write and read delay its NSD server plays, the cycle a bus access costs. `TRY_RESET` clears registers of every configured SID, and `FLUSH` or the end of a session mutes them. +
 The NSD server buffers writes of a client in a ring and reports `BUSY` when queued cycles pass an upper limit, accepting writes again below a lower limit. Read-only config queries (`READ_CONFIG`, `READ_NETCFG`, `WIFI_STATUS`, `WIFI_READ_IP`, version and feature queries and similar) do not take the SID bus.
 
@@ -577,8 +606,8 @@ Available options are: +
 `False`, `True`
 
 === Discovery Enabled
-_`pico_w`/`pico2_w` boards firmware with _net only_ +
-_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-discen`, `-wapply`_ +
+_`pico_w`/`pico2_w` boards firmware with _net and `pico2` boards firmware with _usbnet only_ +
+_No web configtool support yet, use the `NETWORK` screen of Configtool or `cfg_usbsid` commandline configtool: `-discen`, `-wapply` (WiFi) or `-unapply` (USB network)_ +
 Enables the UDP discovery responder that answers NSD clients searching a LAN for a board. It listens on UDP port `6581` for any TCP port `NSD Enabled` uses. Applies at once. +
 Available options are: +
 `False`, `True`
