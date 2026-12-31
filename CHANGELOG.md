@@ -202,6 +202,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - take `0` for `6581` and `1` for `8580` and refuse other values, the old code wrote a value as a command to offset `$ff`
   - change a configured and probed SIDEmu only, verify its readback and update the board config in RAM
   - refuse while the board is busy
+* Move NSD write ring out of the firmware image, network builds shrink by 64 KB of flash
 * Leave PDsid config mode after chip detection, SID type read and SID type set, wait 4 cycles instead of 33 ms between config writes of the read and set
 * Drop board FMOpl on the first SID of a socket that becomes a SIDKick-pico
   - set SID 1 to `Unknown` with a log warning after a chip type command or chip detection and at apply of a saved config

@@ -28,14 +28,14 @@
 #include <net_ring.h>
 #include <string.h>
 
-/* Ring buffer storage - in flash-unfriendly region, single producer (core 0
+/* Ring buffer storage in .bss, single producer (core 0
  * receive path) / single consumer (core 1 nsd_drain_task). No lock: the
  * plain read/write index pair below is safe under SPSC as long as each side
  * only ever touches its own index and observes the other's with a barrier.
  * net_ring_clear() keeps that rule: the producer only moves `clear_idx`,
  * read_idx stays consumer-owned. */
 #define NET_RING_BYTES (NET_RING_ENTRIES * 4)
-static uint8_t __not_in_flash("nsd") ring_buf[NET_RING_BYTES] __aligned(4);
+static uint8_t ring_buf[NET_RING_BYTES] __aligned(4);
 
 /* Indices count entries, not bytes, and are left to free-run: the gap
  * `write_idx - read_idx` is always the live entry count even after either
