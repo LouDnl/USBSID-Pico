@@ -243,6 +243,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
 * Document `USBSID-Player`, `RetroDebugger` & `SidplayFp in software manual
 * Document playing on a HardSID 4U or UPlay with `usplayer` in the USBSID-Player and software manuals
 * Document INI file writing, socket hotflip, audio switch toggle, SIDKick-pico defaults and SID mute in the ConfigTool manual
+* Retake ConfigTool manual screenshots of the features, debug and SIDKick-pico screens with their new buttons
   - list which settings of an INI file are not written to the board and warn about chip types and socket voltage
   - regenerate the PDF
 * Update tested state of clone chips + regenerate PDF
