@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    needs: [build, upload-tools]
+    needs: [build, upload-tools, manuals]
     # job will only start if there is a new tag
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
@@ -395,6 +395,32 @@ jobs:
         with:
           name: releasebuild-usbsid${{matrix.directory}}
           path: ${{github.workspace}}/master/dist
+
+  # Manuals as PDF, one zip
+  manuals:
+    name: Build manuals
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: 📇 Checkout project
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y ruby-asciidoctor-pdf zip
+
+      - name: Make the PDFs
+        run: |
+          bash doc/make-pdf.sh manuals
+          zip -r -j USBSID-Pico-manuals.zip manuals
+
+      - name: Upload manuals
+        uses: actions/upload-artifact@v4
+        with:
+          name: releasebuild-usbsid-manuals
+          path: USBSID-Pico-manuals.zip
+          if-no-files-found: error
 
   build-tools:
     name: Build Tools

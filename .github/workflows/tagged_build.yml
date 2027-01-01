@@ -431,6 +431,42 @@ jobs:
               data: fs.readFileSync(ASSET_PATH)
             });
 
+  # Manuals as PDF, one zip. Uploads no artifact: tools.zip holds every artifact of a run
+  manuals:
+    name: Build manuals
+    needs: create_release
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/d')
+    steps:
+      - name: 📇 Checkout project
+        uses: actions/checkout@v5
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y ruby-asciidoctor-pdf zip
+
+      - name: Make the PDFs
+        run: |
+          bash doc/make-pdf.sh manuals
+          zip -r -j "usbsidpico-manuals-taggedbuild-${GITHUB_REF#refs/tags/}.zip" manuals
+
+      - name: Upload manuals for Release
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{secrets.GITHUB_TOKEN}}
+          retries: 3
+          script: |
+            const fs = require('fs');
+            const name = `usbsidpico-manuals-taggedbuild-${context.ref.replace('refs/tags/', '')}.zip`;
+            await github.rest.repos.uploadReleaseAsset({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: '${{ needs.create_release.outputs.release_id }}',
+              name: name,
+              data: fs.readFileSync(name)
+            });
+
   build-tools:
     name: Build Tools
     needs: create_release
@@ -486,7 +522,7 @@ jobs:
 
   publish_release:
     name: Publish Release
-    needs: [create_release, build, build-tools, upload-tools]
+    needs: [create_release, build, build-tools, upload-tools, manuals]
     runs-on: ubuntu-latest
     # Runs with failed builds too, a release then holds what was built.
     # Re-run failed jobs adds missing downloads later
@@ -506,7 +542,7 @@ jobs:
               core.setFailed('No downloads were built, release stays a draft');
               return;
             }
-            const results = ['${{ needs.build.result }}', '${{ needs.build-tools.result }}', '${{ needs.upload-tools.result }}'];
+            const results = ['${{ needs.build.result }}', '${{ needs.build-tools.result }}', '${{ needs.upload-tools.result }}', '${{ needs.manuals.result }}'];
             const complete = results.every((r) => r === 'success');
             await github.rest.repos.updateRelease(
               {

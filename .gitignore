@@ -40,6 +40,7 @@
 !SHOWCASE.md
 !CHANGELOG.md
 !CMakeLists.txt
+!doc/make-pdf.sh
 
 # tool files
 !libusb-1.0.dll

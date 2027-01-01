@@ -119,6 +119,9 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - point the MIDI, firmware and USBSID-Player manuals to the renamed manual
   - credit LukHash next to Paul Slocum in the README and update the README links to the renamed manual
   - regenerate the PDFs of the changed manuals
+* Add PDFs of all manuals to release downloads
+  - add `doc/make-pdf.sh`, makes PDFs of all manuals or of named ones
+  - publish them as one zip with releases and tagged builds
 * Add debug logging for USB Ethernet compilation option
 * Add warning about `--mirror` command to `USBSID-Player manual` 
 * Move shared global enums and defines into `usbsid_protocol.h` for cross repo use
