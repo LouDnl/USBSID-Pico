@@ -528,11 +528,37 @@ jobs:
     # Re-run failed jobs adds missing downloads later
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/d') && needs.create_release.result == 'success' }}
     steps:
+      - name: Checkout project
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        env:
+          RESULTS: ${{ needs.build.result }} ${{ needs.build-tools.result }} ${{ needs.upload-tools.result }} ${{ needs.manuals.result }}
+        run: |
+          : > release_notes.md
+          if [ "$RESULTS" != "success success success success" ]; then
+            {
+              echo "**One or more builds failed, their downloads are missing.**"
+              echo
+            } >> release_notes.md
+          fi
+          {
+            echo "**Commits in this tagged development release**"
+            echo
+          } >> release_notes.md
+          # Previous tag in history, or all commits without one
+          PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          git log "${PREV:+$PREV..}HEAD" --format='* %h %s' >> release_notes.md
+          cat release_notes.md
+
       - uses: actions/github-script@v8
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
           retries: 3
           script: |
+            const fs = require('fs');
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, {
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -542,13 +568,11 @@ jobs:
               core.setFailed('No downloads were built, release stays a draft');
               return;
             }
-            const results = ['${{ needs.build.result }}', '${{ needs.build-tools.result }}', '${{ needs.upload-tools.result }}', '${{ needs.manuals.result }}'];
-            const complete = results.every((r) => r === 'success');
             await github.rest.repos.updateRelease(
               {
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 release_id: ${{ needs.create_release.outputs.release_id }},
-                body: complete ? '' : '**One or more builds failed, their downloads are missing.**',
+                body: fs.readFileSync('release_notes.md', 'utf8'),
                 draft: false
               });

@@ -465,12 +465,36 @@ jobs:
     # Re-run failed jobs adds missing downloads later
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/d') && needs.create_release.result == 'success' }}
     steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        env:
+          RESULTS: ${{ needs.build.result }} ${{ needs.build-tools.result }} ${{ needs.upload-tools.result }} ${{ needs.manuals.result }}
+        run: |
+          : > release_notes.md
+          if [ "$RESULTS" != "success success success success" ]; then
+            {
+              echo "**One or more builds failed, their downloads are missing.**"
+              echo
+            } >> release_notes.md
+          fi
+          {
+            echo "**Commits in this tagged development release**"
+            echo
+          } >> release_notes.md
+          # Previous tag in history, or all commits without one
+          PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          git log "${PREV:+$PREV..}HEAD" --format='* %h %s' >> release_notes.md
+          cat release_notes.md
+
       - name: Publish the release (draft -> final)
         env:
           TOKEN: ${{ secrets.GITEA_TOKEN }}
           API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
           RELEASE_ID: ${{ needs.create_release.outputs.release_id }}
-          RESULTS: ${{ needs.build.result }} ${{ needs.build-tools.result }} ${{ needs.upload-tools.result }} ${{ needs.manuals.result }}
         run: |
           set -euo pipefail
           count=$(curl -fsS -H "Authorization: token $TOKEN" "$API/releases/$RELEASE_ID/assets" \
@@ -479,10 +503,7 @@ jobs:
             echo "No downloads were built, release stays a draft"
             exit 1
           fi
-          payload='{"draft": false, "body": ""}'
-          if [ "$RESULTS" != "success success success success" ]; then
-            payload='{"draft": false, "body": "**One or more builds failed, their downloads are missing.**"}'
-          fi
+          payload=$(python3 -c 'import json; print(json.dumps({"draft": False, "body": open("release_notes.md").read()}))')
           curl -fsS -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
             -X PATCH "$API/releases/$RELEASE_ID" -d "$payload" >/dev/null
           echo "release $RELEASE_ID published"
