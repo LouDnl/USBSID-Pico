@@ -342,6 +342,7 @@ Please refer to the [releases page](https://github.com/LouDnl/USBSID-Pico/releas
   - a direct `/config` visit in ReSIDfp or ASID mode returns to `Player`
 * Fix a parallel build race on the PIO headers
   - generate the PIO headers of each firmware target into its own `pio/<target>/` build directory, targets no longer rewrite a shared header while another one compiles
+* Fix manual PDFs failing to build on Ubuntu 26.04
 * Fix regex tag catching in release workflows by changing them to globs
 * Fix typo in `Embedded C64 Midi Applications` manual
 

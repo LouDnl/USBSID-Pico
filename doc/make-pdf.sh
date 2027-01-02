@@ -8,7 +8,14 @@
 set -euo pipefail
 die() { echo "error: $*" >&2; exit 1; }
 [ $# -ge 1 ] || die "usage: $0 OUTPUT_DIR [NAME...]"
-command -v asciidoctor-pdf >/dev/null || die "asciidoctor-pdf not found"
+if command -v asciidoctor-pdf >/dev/null; then
+  pdf=(asciidoctor-pdf)
+elif ruby -r asciidoctor-pdf -r asciidoctor/cli -e '' 2>/dev/null; then
+  # Ubuntu 26.04 ships this command apart from its library, ruby-asciidoctor-pdf
+  pdf=(ruby -r asciidoctor-pdf -r asciidoctor/cli -e 'i = Asciidoctor::Cli::Invoker.new(ARGV); i.invoke!; exit i.code' -- -b pdf)
+else
+  die "asciidoctor-pdf not found"
+fi
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
 shift
@@ -22,7 +29,7 @@ for name in "$@"; do
   [ -f "$name.adoc" ] || die "no manual $name.adoc"
   # License icons come from the web, retry a failed download
   for try in 1 2 3; do
-    if asciidoctor-pdf --failure-level=WARN -a allow-uri-read -o "$out/$name.pdf" "$name.adoc"; then
+    if "${pdf[@]}" --failure-level=WARN -a allow-uri-read -o "$out/$name.pdf" "$name.adoc"; then
       echo "made $name.pdf"
       continue 2
     fi
